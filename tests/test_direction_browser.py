@@ -15,7 +15,8 @@ def test_direction_real_browser(live_server, farm):  # noqa: F811
     director = User.objects.create_user(username="direccion-prueba", password="Director-test-2026!")
     assign(director, "DIRECTOR")
     send(farm["worker"], "OPEN", pen_id=str(farm["p1"].id), lot={"provenance": "Prueba"},
-         items=[item(category="MACHO", quantity=10)])
+         items=[item(category="MACHO", quantity=2), item(category="HEMBRA", quantity=7),
+                item(category="LACTANTE", quantity=1)])
     result = subprocess.run(
         ["npm.cmd" if os.name == "nt" else "npm", "exec", "playwright", "test", "--",
          "--config", "playwright.direction.config.ts"],

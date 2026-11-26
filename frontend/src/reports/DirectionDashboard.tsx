@@ -1,9 +1,13 @@
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
+import { Activity, ArrowUpRight, BarChart3, ClipboardList, Droplets, Layers3, RefreshCw, Truck, Users } from 'lucide-react'
 import { api } from '../api/client'
 import { useAuth } from '../auth/AuthProvider'
 import { Notice } from '../components/ui'
 import { limaToday } from '../cuyes/types'
+import { DirectionChart, directionMonth, directionNumber as num } from './DirectionCharts'
+import { DirectionPens, occupancy, type DirectionPen } from './DirectionPens'
+import './direction.css'
 
 type CuyMonth = { population: number; births: number; deaths: number; weaned: number }
 type Cuyes = {
@@ -11,7 +15,7 @@ type Cuyes = {
   birth_rate: number | null; mortality_rate: number | null; stillborn_rate: number | null; average_population: number | null
   moved: number; dispatched: number; received: number; adjusted: number; reclassified: number; pending_counts: number; alerts: number
   monthly: Record<string, CuyMonth>
-  pens: { code: string; shed: string; purpose: string; population: number; capacity: number; composition: { category: string; quality: string; quantity: number }[] }[]
+  pens: DirectionPen[]
   sales: { pending: number; delivered: number; expired: number; dispatched_units: number; validated_payments: Record<string, string> }
   trace: { code: string; state: string; mode: string; point: string | null; registered_at: string; dispatched_at: string | null
     origins: { shed: string; pen: string; lot: string; category: string; quality: string; quantity: number }[]
@@ -30,21 +34,18 @@ type Report = { demo: boolean; refreshed_at: string; centers: Center[]; results:
   milk: Milk | null; cuyes: Cuyes | null
   activity: { id: string; name: string; milkings: number; milk_liters: string; milk_pickups: number; milk_receptions: number; cuy_records: number; cuy_pickups: number }[]
 })[] }
-const num = (n: number | string) => Number(n).toLocaleString('es-PE', { maximumFractionDigits: 3 })
 const time = (value: string | null) => value ? new Date(value).toLocaleString('es-PE', { timeZone: 'America/Lima' }) : 'Pendiente'
 const pct = (value: number | null) => value === null ? 'Sin datos suficientes' : `${num(value)} %`
 const label = (value: string) => ({ RECOGIDA_ORIGEN: 'Recogida en origen', LLEGADA_PUNTO: 'Llegada al punto', ENTREGA_CLIENTE: 'Entrega al cliente',
   EN_PUNTO: 'En punto de venta', EN_RUTA: 'En ruta', DIRECTO: 'Recojo directo', PUNTO: 'Traslado a punto de venta',
 } as Record<string, string>)[value] ?? value.toLowerCase().replaceAll('_', ' ')
 
-function Bars({ title, values }: { title: string; values: Record<string, number | string> }) {
-  const max = Math.max(1, ...Object.values(values).map(Number))
-  return <figure className="direction-chart"><figcaption><strong>{title}</strong></figcaption>
-    {Object.entries(values).length ? <ul>{Object.entries(values).map(([key, value]) => <li key={key}>
-      <span>{key}</span><meter min={0} max={max} value={Math.max(0, Number(value))} aria-label={`${title}: ${key}`} /><span>{num(value)}</span>
-    </li>)}</ul> : <p>Sin registros en el período.</p>}
-  </figure>
-}
+const green = '#148262'
+const blue = '#305ab7'
+const gold = '#a56a12'
+const red = '#ba403b'
+const views = ['Resumen', 'Galpones', 'Leche', 'Entregas', 'Personal'] as const
+type View = typeof views[number]
 
 export function DirectionDashboard() {
   const { account } = useAuth()
@@ -52,79 +53,184 @@ export function DirectionDashboard() {
   const [start, setStart] = useState(`${today.slice(0, 4)}-01-01`)
   const [end, setEnd] = useState(today)
   const [center, setCenter] = useState('')
-  const valid = !!start && !!end && start <= end && end <= today
+  const days = (Date.parse(end) - Date.parse(start)) / 86400000
+  const valid = !!start && !!end && days >= 0 && days <= 366 && end <= today
   const params = new URLSearchParams({ start, end, ...(center ? { center_id: center } : {}) })
   const query = useQuery({ queryKey: ['direction', account?.id, params.toString()], enabled: !!account && valid,
     queryFn: () => api.request<Report>(`/direction/dashboard?${params}`), refetchInterval: 60_000, retry: false })
-  return <section className="stack direction">
-    <h1>Dirección DIPROBSA</h1><p>Indicadores y trazabilidad de solo lectura. Los pendientes reflejan el estado actual; las cifras de actividad corresponden al período elegido.</p>
-    <div className="card row">
+  // Center options remain available during an uncached filter request.
+  const centerOptions = useQuery({
+    queryKey: ['direction', account?.id, new URLSearchParams({ start, end }).toString()],
+    queryFn: () => api.request<Report>(`/direction/dashboard?${new URLSearchParams({ start, end })}`),
+    enabled: false,
+  })
+  return <section className="direction dir-dashboard">
+    <header className="dir-hero"><div><span className="dir-kicker"><Activity size={16} aria-hidden="true" /> SITRAP / VISIÓN EJECUTIVA</span>
+      <h1>Dirección DIPROBSA</h1><p>Producción, inventario y entregas, de un vistazo.</p></div>
+      <span className="dir-hero-badge">Solo lectura</span>
+    </header>
+    <div className="dir-surface dir-filters">
       <label>Desde<input type="date" max={end || today} value={start} onChange={e => setStart(e.target.value)} /></label>
       <label>Hasta<input type="date" min={start} max={today} value={end} onChange={e => setEnd(e.target.value)} /></label>
       <label>Centro<select aria-label="Centro" value={center} onChange={e => setCenter(e.target.value)}>
-        <option value="">Todos los centros</option>{query.data?.centers.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
+        <option value="">Todos los centros</option>{(query.data?.centers ?? centerOptions.data?.centers ?? []).map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
       </select></label>
-      <button className="button secondary" disabled={!valid || query.isFetching} onClick={() => void query.refetch()}>Actualizar indicadores</button>
+      <button className="button secondary" disabled={!valid || query.isFetching} onClick={() => void query.refetch()}><RefreshCw size={16} aria-hidden="true" /> Actualizar indicadores</button>
     </div>
-    {!valid && <Notice tone="warning">Selecciona un rango de fechas válido.</Notice>}
+    {!valid && <Notice tone="warning">Selecciona un rango de hasta 367 días, sin fechas futuras.</Notice>}
     {valid && query.isPending && <Notice>Cargando indicadores…</Notice>}
     {query.isError && <Notice tone="error">{query.error.message}</Notice>}
     {query.data?.demo && <Notice tone="warning">Datos ficticios de demostración. No representan actividad real del personal.</Notice>}
-    {query.data && <p>Actualizado: {time(query.data.refreshed_at)}</p>}
-    {query.data?.results.map(c => <section className="card stack" key={c.id}>
-      <h2>{c.name}</h2>
-      <h3>Vacas y leche</h3>
-      {c.milk ? <MilkSection data={c.milk} /> : <p>No aplica: sin actividad ni configuración de leche.</p>}
-      <h3>Cuyes y ventas</h3>
-      {c.cuyes ? <CuySection data={c.cuyes} /> : <p>No aplica: sin inventario ni configuración de cuyes.</p>}
-      <h3>Actividad del personal</h3>
-      <p>Cuenta hechos registrados o asignados, no califica el desempeño individual.</p>
-      {!c.activity.length && <p>Sin actividad en el período.</p>}
-      {c.activity.map(a => <article className="card" key={a.id}><strong>{a.name}</strong>
-        <p>Ordeños como responsable: {a.milkings} ({num(a.milk_liters)} L) · Recogidas de leche: {a.milk_pickups} · Recepciones de leche: {a.milk_receptions}</p>
-        <p>Movimientos de cuyes registrados: {a.cuy_records} · Viajes de cuyes con salida: {a.cuy_pickups}</p>
-      </article>)}
-    </section>)}
+    {query.data && <p className="dir-updated">Actualizado: {time(query.data.refreshed_at)} · Pendientes al momento de consultar</p>}
+    {query.data?.results.map(c => <CenterPanel key={c.id} data={c} end={end} />)}
   </section>
 }
 
-function MilkSection({ data }: { data: Milk }) {
-  return <>
-    <p><strong>{num(data.liters)} L producidos</strong> · {data.milkings} ordeños confirmados · {num(data.sent)} L recogidos · {num(data.received)} L recibidos</p>
-    <p>Diferencia en recepciones con recogida registrada: {num(data.reception_difference)} L · Entregas pendientes hoy: {data.pending}</p>
-    <Bars title="Litros producidos por mes" values={data.monthly} /><Bars title="Litros por turno" values={data.turns} />
-    <details><summary>Producción por vaca ({data.cows.length})</summary><ul>{data.cows.map(c => <li key={c.code}>
-      {c.code}{c.name && ` · ${c.name}`}: {c.liters === null ? 'Sin ordeño registrado' : `${num(c.liters)} L (${c.records} registros)`}
-    </li>)}</ul></details>
-    <details><summary>Trazabilidad de leche ({data.trace.length} envíos)</summary>{data.trace.map(t => <article className="card" key={t.code}>
-      <strong>{t.destination} · {label(t.state)}</strong><p>Conductor: {t.driver} · Solicitud: {time(t.requested)}</p>
-      <p>Recogida: {time(t.pickup)} · Recepción: {time(t.reception)}</p>
-      <p>Programado: {num(t.planned)} L · Salida: {t.sent == null ? 'Pendiente' : `${num(t.sent)} L`} · Recibido: {t.received == null ? 'Pendiente' : `${num(t.received)} L`}</p>
-      <ul>{t.lots.map((l, i) => <li key={i}>Ordeño {l.date} · lote {l.code} · {num(l.liters)} L programados</li>)}</ul>
-    </article>)}</details>
+function CenterPanel({ data: c, end }: { data: Report['results'][number]; end: string }) {
+  const [view, setView] = useState<View>('Resumen')
+  const herd = c.cuyes
+  const milk = c.milk
+  const pending = (milk?.pending ?? 0) + (herd?.sales.pending ?? 0)
+  const over = herd?.pens.filter(p => occupancy(p).tone === 'over').length ?? 0
+  const near = herd?.pens.filter(p => occupancy(p).tone === 'near').length ?? 0
+  const focus = [
+    ...(over ? [{ title: `${over} ${over === 1 ? 'poza sobre capacidad' : 'pozas sobre capacidad'}`, detail: 'Verifica el conteo con el galponero y evalúa si hace falta redistribuir.', view: 'Galpones' as const }] : []),
+    ...(near ? [{ title: `${near} ${near === 1 ? 'poza con capacidad ajustada' : 'pozas con capacidad ajustada'}`, detail: 'Revisa el espacio disponible antes de planificar nuevos ingresos.', view: 'Galpones' as const }] : []),
+    ...(pending ? [{ title: `${pending} ${pending === 1 ? 'operación pendiente' : 'operaciones pendientes'}`, detail: 'Revisa en qué etapa quedó cada solicitud, traslado o entrega.', view: 'Entregas' as const }] : []),
+    ...(herd?.alerts || herd?.pending_counts ? [{ title: 'Alertas y conteos por revisar', detail: `${herd.alerts} alertas y ${herd.pending_counts} conteos pendientes. Solicita revisión al responsable.`, view: 'Galpones' as const }] : []),
+    ...(milk && Number(milk.reception_difference) !== 0 ? [{ title: 'Diferencia de leche en recepción', detail: `Diferencia neta: ${num(milk.reception_difference)} L. Contrasta lo recogido y lo recibido en las entregas del período.`, view: 'Entregas' as const }] : []),
+    ...(herd && herd.deaths > 0 ? [{ title: 'Mortalidad registrada', detail: `${num(herd.deaths)} muertes netas. Identifica los meses con más casos y contrasta las causas registradas con el galponero.`, view: 'Galpones' as const }] : []),
+  ]
+  return <section className="dir-center">
+    <div className="dir-section-heading"><div><span className="dir-kicker">CENTRO DE PRODUCCIÓN</span><h2>{c.name}</h2></div></div>
+    <nav className="dir-tabs" aria-label={`Vistas de ${c.name}`}>{views.map((v, i) => {
+      const Icon = [BarChart3, Layers3, Droplets, Truck, Users][i]
+      return <button type="button" key={v} aria-pressed={view === v} onClick={() => setView(v)}><Icon size={17} aria-hidden="true" />{v}</button>
+    })}</nav>
+    {view === 'Resumen' && <>
+      <div className="dir-kpis">
+        <Kpi icon={Droplets} color="blue" title="Leche producida" value={milk ? `${num(milk.liters)} L` : 'No aplica'} note={milk ? `${num(milk.milkings)} ordeños confirmados` : 'Sin producción de leche'} />
+        <Kpi icon={Layers3} color="green" title="Población de cuyes" value={herd ? num(herd.population) : 'No aplica'} note={herd ? `${num(herd.population)} cuyes al cierre del período` : 'Sin inventario configurado'} />
+        <Kpi icon={Activity} color="red" title="Mortalidad de cuyes" value={herd ? pct(herd.mortality_rate) : 'No aplica'} note={herd ? `${num(herd.deaths)} muertes netas en el período` : 'Sin inventario configurado'} />
+        <Kpi icon={Truck} color="gold" title="Operaciones pendientes" value={num(pending)} note={`${num(milk?.pending ?? 0)} leche · ${num(herd?.sales.pending ?? 0)} cuyes, al momento de consultar`} />
+      </div>
+      <section className="dir-surface dir-attention"><h3><ClipboardList size={20} aria-hidden="true" /> Qué revisar</h3>
+        {focus.length ? <ul>{focus.map(f => <li key={f.title}><div><strong>{f.title}</strong><p>{f.detail}</p></div>
+          <button type="button" onClick={() => setView(f.view)} aria-label={`Ir a ${f.view}: ${f.title}`}>{f.view}<ArrowUpRight size={16} aria-hidden="true" /></button></li>)}</ul>
+          : <p>Sin alertas de inventario, capacidad ajustada ni operaciones pendientes en los datos consultados.</p>}
+      </section>
+      <div className="dir-chart-grid">
+        {herd && <PopulationChart data={herd} />}
+        {milk && <MilkTrend data={milk} />}
+        {herd && <CuyEvents data={herd} />}
+      </div>
+      <details className="dir-surface dir-collapse"><summary><h3>Actividad del personal</h3></summary><Staff data={c.activity} /></details>
+    </>}
+    {view === 'Galpones' && (herd ? <>
+      <DirectionPens pens={herd.pens} end={end} />
+      <div className="dir-chart-grid"><PopulationChart data={herd} /><CuyEvents data={herd} /></div>
+      <details className="dir-surface dir-collapse"><summary>Indicadores y ajustes de inventario</summary>
+        <p>Natalidad: {pct(herd.birth_rate)} · Mortalidad: {pct(herd.mortality_rate)} · Natimortalidad: {pct(herd.stillborn_rate)}</p>
+        <p>Natalidad y mortalidad por 100 cuyes de población media diaria. Natimortalidad por 100 nacidos totales.</p>
+        <p>Natimortos: {herd.stillborn} · Traslados internos: {herd.moved} · Despachos: {herd.dispatched} · Recepciones: {herd.received} · Reclasificados: {herd.reclassified} · Ajuste neto: {herd.adjusted}</p>
+        <p>Conteos pendientes: {herd.pending_counts} · Alertas abiertas: {herd.alerts}</p>
+      </details>
+    </> : <p className="dir-empty">No aplica: sin inventario ni configuración de cuyes.</p>)}
+    {view === 'Leche' && (milk ? <MilkSection data={milk} /> : <p className="dir-empty">No aplica: sin actividad ni configuración de leche.</p>)}
+    {view === 'Entregas' && <Deliveries milk={milk} cuyes={herd} />}
+    {view === 'Personal' && <section className="dir-surface dir-collapse"><h3>Actividad del personal</h3><Staff data={c.activity} /></section>}
+  </section>
+}
+
+function Kpi({ icon: Icon, color, title, value, note }: {
+  icon: typeof Activity; color: string; title: string; value: string; note: string
+}) {
+  return <article className={`dir-kpi dir-kpi--${color}`}><Icon size={21} aria-hidden="true" />
+    <h3>{title}</h3><strong>{value}</strong><p>{note}</p></article>
+}
+
+function Staff({ data }: { data: Report['results'][number]['activity'] }) {
+  return <><p>Actividad registrada; no es una calificación del personal.</p>
+    {data.length ? <div className="dir-table-scroll"><table>
+      <thead><tr>{['Persona', 'Ordeños', 'Litros', 'Recogidas leche', 'Recepciones leche', 'Registros cuyes', 'Viajes cuyes'].map(h => <th key={h} scope="col">{h}</th>)}</tr></thead>
+      <tbody>{data.map(a => <tr key={a.id}><th scope="row">{a.name}</th>{[a.milkings, a.milk_liters, a.milk_pickups, a.milk_receptions, a.cuy_records, a.cuy_pickups].map((n, i) => <td key={i}>{num(n)}</td>)}</tr>)}</tbody>
+    </table></div> : <p>Sin actividad en el período.</p>}
   </>
 }
 
-function CuySection({ data }: { data: Cuyes }) {
+function MilkTrend({ data }: { data: Milk }) {
+  return <DirectionChart title="Producción de leche" subtitle="Litros de ordeños confirmados por mes del período." type="area" unit="L"
+    data={Object.entries(data.monthly).map(([month, value]) => ({ name: directionMonth(month), value: Number(value) }))}
+    series={[{ key: 'value', name: 'Litros', color: blue }]} />
+}
+
+function PopulationChart({ data }: { data: Cuyes }) {
+  return <DirectionChart title="Población de cuyes" subtitle="Saldo al último día consultado de cada mes, no suma mensual." type="area" unit="cuyes"
+    data={Object.entries(data.monthly).map(([month, value]) => ({ name: directionMonth(month), value: value.population }))}
+    series={[{ key: 'value', name: 'Población', color: green }]} />
+}
+
+function CuyEvents({ data }: { data: Cuyes }) {
+  return <DirectionChart title="Nacimientos, muertes y destetes" subtitle="Cantidades mensuales netas, incluyendo correcciones."
+    data={Object.entries(data.monthly).map(([month, value]) => ({ name: directionMonth(month), births: value.births, deaths: value.deaths, weaned: value.weaned }))}
+    series={[{ key: 'births', name: 'Nacidos vivos', color: green }, { key: 'deaths', name: 'Muertes', color: red }, { key: 'weaned', name: 'Destetes', color: gold }]} />
+}
+
+function MilkSection({ data }: { data: Milk }) {
+  const cows = data.cows.filter(c => c.liters !== null).sort((a, b) => Number(b.liters) - Number(a.liters))
+  return <><div className="dir-chart-grid dir-milk-grid">
+    <div className="dir-milk-summary"><MilkTrend data={data} />
+      <DirectionChart title="Producción por turno" subtitle="Participación de cada turno en los litros confirmados." type="distribution" unit="L"
+        data={Object.entries(data.turns).map(([name, value]) => ({ name, value: Number(value) })).sort((a, b) => b.value - a.value)}
+        series={[{ key: 'value', name: 'Litros', color: green }]} />
+    </div>
+    <DirectionChart title="Producción por vaca" subtitle={`${cows.length} de ${data.cows.length} vacas con ordeños registrados. Compara en el período seleccionado.`}
+      type="horizontal" unit="L" data={cows.map(c => ({ name: c.code, value: Number(c.liters) }))}
+      series={[{ key: 'value', name: 'Litros', color: blue }]} />
+    </div><details className="dir-surface dir-collapse"><summary>Detalle de vacas ({data.cows.length})</summary>
+      <ul>{data.cows.map(c => <li key={c.code}>{c.code}{c.name && ` · ${c.name}`}: {c.liters === null ? 'Sin ordeño registrado' : `${num(c.liters)} L (${c.records} registros)`}</li>)}</ul>
+    </details></>
+}
+
+function Timeline({ steps }: { steps: { name: string; at: string | null; detail?: string }[] }) {
+  return <ol className="dir-timeline">{steps.map(s => <li key={s.name} data-complete={!!s.at}><strong>{s.name}</strong>
+    <span>{time(s.at)}</span>{s.detail && <small>{s.detail}</small>}
+  </li>)}</ol>
+}
+
+function Deliveries({ milk, cuyes }: { milk: Milk | null; cuyes: Cuyes | null }) {
+  const milkStatuses = Object.entries(milk?.trace.reduce<Record<string, number>>((counts, t) => {
+    counts[t.state] = (counts[t.state] ?? 0) + 1
+    return counts
+  }, {}) ?? {}).map(([state, value]) => ({ name: label(state), value }))
+  if (!milk && !cuyes) return <p className="dir-empty">No hay información de entregas para este centro.</p>
   return <>
-    <p><strong>{num(data.population)} cuyes al cierre del período</strong> · {data.births} nacidos vivos · {data.stillborn} natimortos · {data.deaths} muertes · {data.weaned} destetados</p>
-    <p>Natalidad: {pct(data.birth_rate)} · Mortalidad: {pct(data.mortality_rate)} · Natimortalidad: {pct(data.stillborn_rate)}</p>
-    <details><summary>Cómo se calculan las tasas</summary><p>Natalidad y mortalidad: nacidos vivos o muertes por cada 100 cuyes de población media diaria. Natimortalidad: natimortos por cada 100 nacidos totales.</p></details>
-    <p>Traslados internos: {data.moved} · Despachos entre centros: {data.dispatched} · Recepciones: {data.received} · Reclasificados: {data.reclassified} · Ajuste neto: {data.adjusted} · Conteos pendientes: {data.pending_counts} · Alertas abiertas: {data.alerts}</p>
-    <Bars title="Población al cierre de cada mes" values={Object.fromEntries(Object.entries(data.monthly).map(([key, m]) => [key, m.population]))} />
-    <Bars title="Nacidos vivos por mes" values={Object.fromEntries(Object.entries(data.monthly).map(([key, m]) => [key, m.births]))} />
-    <Bars title="Mortalidad por mes (animales)" values={Object.fromEntries(Object.entries(data.monthly).map(([key, m]) => [key, m.deaths]))} />
-    <details><summary>Inventario por galpón y poza ({data.pens.length})</summary>
-      {[...new Set(data.pens.map(p => p.shed))].map(s => <section key={s}><h4>{s} · {num(data.pens.filter(p => p.shed === s).reduce((total, p) => total + p.population, 0))} cuyes</h4>
-        <ul>{data.pens.filter(p => p.shed === s).map(p => <li key={p.code}><strong>{p.code}</strong> · {p.purpose} · {p.population}/{p.capacity} · {p.composition.map(x => `${x.quantity} ${x.category}/${x.quality}`).join(', ')}</li>)}</ul>
-      </section>)}</details>
-    <p>Ventas: {data.sales.dispatched_units} cuyes despachados · {data.sales.delivered} pedidos entregados · {data.sales.pending} pendientes · {data.sales.expired} reservas vencidas</p>
-    <p>Pagos originales validados: {Object.entries(data.sales.validated_payments).map(([currency, amount]) => `${currency} ${num(amount)}`).join(' · ') || 'Sin pagos en el período'}</p>
-    <details><summary>Trazabilidad de ventas ({data.trace.length} órdenes)</summary>{data.trace.map(t => <article className="card" key={t.code}>
-      <strong>{t.code} · {label(t.state)} · {t.point || label(t.mode)}</strong>
-      <p>Solicitud: {time(t.registered_at)} · Salida: {time(t.dispatched_at)}</p>
-      <ul>{t.origins.map((o, i) => <li key={i}>{o.shed} / {o.pen} · lote {o.lot} · {o.quantity} {o.category}/{o.quality}</li>)}</ul>
-      <ul>{t.delivery.map(d => <li key={d.stage}>{label(d.stage)} · {time(d.time)} · Realizó: {d.performed_by} · Registró: {d.registered_by}</li>)}</ul>
-    </article>)}</details>
+    <div className="dir-chart-grid">
+      {milk && <DirectionChart title="Envíos de leche por estado" subtitle="Estado actual de los envíos con actividad en el período."
+        data={milkStatuses} series={[{ key: 'value', name: 'Envíos', color: blue }]} />}
+      {cuyes && <DirectionChart title="Entregas, pendientes y vencimientos" subtitle="Ventas de cuyes: entregas y vencimientos del período; pendientes al momento de consultar."
+        data={[{ name: 'Entregadas', value: cuyes.sales.delivered }, { name: 'Pendientes', value: cuyes.sales.pending }, { name: 'Vencidas', value: cuyes.sales.expired }]}
+        series={[{ key: 'value', name: 'Registros', color: green }]} />}
+    </div>
+    {milk && <div className="dir-surface dir-collapse"><h3>Recorrido de la leche</h3>
+      <p>{num(milk.sent)} L recogidos · {num(milk.received)} L recibidos · {num(milk.reception_difference)} L de diferencia en recepciones comparables · {milk.pending} pendientes hoy</p>
+      {!milk.trace.length && <p>Sin envíos en el período.</p>}
+      {milk.trace.map(t => <details className="dir-journey" key={t.code}>
+        <summary>{t.destination} · {label(t.state)} · {num(t.planned)} L programados · {time(t.requested)}</summary>
+        <Timeline steps={[{ name: 'Solicitud', at: t.requested }, { name: 'Recogida', at: t.pickup, detail: t.pickup ? t.driver : undefined }, { name: 'Recepción', at: t.reception }]} />
+        <p>Recogidos: {t.sent == null ? 'Pendiente' : `${num(t.sent)} L`} · Recibidos: {t.received == null ? 'Pendiente' : `${num(t.received)} L`}</p>
+        <ul>{t.lots.map((l, i) => <li key={i}>Ordeño {l.date} · {num(l.liters)} L programados · <details><summary>Ver código de lote</summary><code>{l.code}</code></details></li>)}</ul>
+      </details>)}
+    </div>}
+    {cuyes && <div className="dir-surface dir-collapse"><h3>Recorrido de las ventas de cuyes</h3>
+      <p>{cuyes.sales.dispatched_units} cuyes despachados · Pagos originales: {Object.entries(cuyes.sales.validated_payments).map(([currency, amount]) => `${currency} ${num(amount)}`).join(' · ') || 'Sin pagos en el período'}</p>
+      {!cuyes.trace.length && <p>Sin órdenes en el período.</p>}
+      {cuyes.trace.map(t => <details className="dir-journey" key={`${t.code}-${t.registered_at}`}>
+        <summary>{t.point || label(t.mode)} · {label(t.state)} · {t.code}</summary>
+        <Timeline steps={[{ name: 'Solicitud', at: t.registered_at }, { name: 'Salida', at: t.dispatched_at },
+          ...t.delivery.map(d => ({ name: label(d.stage), at: d.time, detail: `Realizó: ${d.performed_by} · Registró: ${d.registered_by}` }))]} />
+        {!!t.origins.length && <ul>{t.origins.map((o, i) => <li key={i}>{o.shed} / {o.pen} · {o.quantity} {o.category}/{o.quality} · lote {o.lot}</li>)}</ul>}
+      </details>)}
+    </div>}
   </>
 }
