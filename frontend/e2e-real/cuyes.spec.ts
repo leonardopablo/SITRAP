@@ -1,4 +1,5 @@
 import { expect, test, type Locator } from '@playwright/test'
+import { chooseTheme } from '../e2e-support/theme'
 
 async function selectCohort(select: Locator, text: string) {
   const value = await select.locator('option').filter({ hasText: text }).first().getAttribute('value')
@@ -11,6 +12,10 @@ test('recorrido móvil Cuyes contra Django/PostgreSQL real, sin mock', async ({ 
   await page.getByLabel('Contraseña', { exact: true }).fill('Cuyes-local-test-123!')
   await page.getByRole('button', { name: 'Ingresar', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'Cuyes · Inventario por poza' })).toBeVisible()
+  await chooseTheme(page, 'dark')
+  await expect(page.getByRole('heading', { name: 'Cuyes · Inventario por poza' })).toHaveCSS('color', 'rgb(255, 170, 123)')
+  await chooseTheme(page, 'light')
+  await expect(page.getByRole('heading', { name: 'Cuyes · Inventario por poza' })).toHaveCSS('color', 'rgb(163, 78, 50)')
   await page.getByLabel('Galpón', { exact: true }).first().selectOption(process.env.SITRAP_TEST_SHED!)
   await page.getByLabel('Poza', { exact: true }).selectOption(process.env.SITRAP_TEST_PEN!)
   const form = page.getByRole('heading', { name: 'Registrar novedad', exact: true }).locator('..')

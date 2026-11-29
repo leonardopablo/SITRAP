@@ -5,6 +5,7 @@ from pathlib import Path
 import pytest
 
 from apps.accounts.models import User
+from apps.cuyes.models import Occupation
 from tests.test_access import assign
 from tests.test_cuyes import farm, item, send  # noqa: F401
 
@@ -15,8 +16,9 @@ def test_direction_real_browser(live_server, farm):  # noqa: F811
     director = User.objects.create_user(username="direccion-prueba", password="Director-test-2026!")
     assign(director, "DIRECTOR")
     send(farm["worker"], "OPEN", pen_id=str(farm["p1"].id), lot={"provenance": "Prueba"},
-         items=[item(category="MACHO", quantity=2), item(category="HEMBRA", quantity=7),
-                item(category="LACTANTE", quantity=1)])
+         items=[item(category="MACHO", quantity=2), item(category="HEMBRA", quantity=7)])
+    occupation = Occupation.objects.get(pen=farm["p1"])
+    send(farm["worker"], "BIRTH", occupation_id=str(occupation.id), live=1, stillborn=0)
     result = subprocess.run(
         ["npm.cmd" if os.name == "nt" else "npm", "exec", "playwright", "test", "--",
          "--config", "playwright.direction.config.ts"],

@@ -40,10 +40,8 @@ const label = (value: string) => ({ RECOGIDA_ORIGEN: 'Recogida en origen', LLEGA
   EN_PUNTO: 'En punto de venta', EN_RUTA: 'En ruta', DIRECTO: 'Recojo directo', PUNTO: 'Traslado a punto de venta',
 } as Record<string, string>)[value] ?? value.toLowerCase().replaceAll('_', ' ')
 
-const green = '#148262'
-const blue = '#305ab7'
-const gold = '#a56a12'
-const red = '#ba403b'
+const cuyesColor = 'var(--color-chart-population)'
+const milkColor = 'var(--color-chart-milk)'
 const views = ['Resumen', 'Galpones', 'Leche', 'Entregas', 'Personal'] as const
 type View = typeof views[number]
 
@@ -161,19 +159,19 @@ function Staff({ data }: { data: Report['results'][number]['activity'] }) {
 function MilkTrend({ data }: { data: Milk }) {
   return <DirectionChart title="Producción de leche" subtitle="Litros de ordeños confirmados por mes del período." type="area" unit="L"
     data={Object.entries(data.monthly).map(([month, value]) => ({ name: directionMonth(month), value: Number(value) }))}
-    series={[{ key: 'value', name: 'Litros', color: blue }]} />
+    series={[{ key: 'value', name: 'Litros', color: milkColor }]} />
 }
 
 function PopulationChart({ data }: { data: Cuyes }) {
   return <DirectionChart title="Población de cuyes" subtitle="Saldo al último día consultado de cada mes, no suma mensual." type="area" unit="cuyes"
     data={Object.entries(data.monthly).map(([month, value]) => ({ name: directionMonth(month), value: value.population }))}
-    series={[{ key: 'value', name: 'Población', color: green }]} />
+    series={[{ key: 'value', name: 'Población', color: cuyesColor }]} />
 }
 
 function CuyEvents({ data }: { data: Cuyes }) {
   return <DirectionChart title="Nacimientos, muertes y destetes" subtitle="Cantidades mensuales netas, incluyendo correcciones."
     data={Object.entries(data.monthly).map(([month, value]) => ({ name: directionMonth(month), births: value.births, deaths: value.deaths, weaned: value.weaned }))}
-    series={[{ key: 'births', name: 'Nacidos vivos', color: green }, { key: 'deaths', name: 'Muertes', color: red }, { key: 'weaned', name: 'Destetes', color: gold }]} />
+    series={[{ key: 'births', name: 'Nacidos vivos', color: 'var(--color-chart-births)' }, { key: 'deaths', name: 'Muertes', color: 'var(--color-chart-mortality)' }, { key: 'weaned', name: 'Destetes', color: 'var(--color-chart-weaning)' }]} />
 }
 
 function MilkSection({ data }: { data: Milk }) {
@@ -182,11 +180,11 @@ function MilkSection({ data }: { data: Milk }) {
     <div className="dir-milk-summary"><MilkTrend data={data} />
       <DirectionChart title="Producción por turno" subtitle="Participación de cada turno en los litros confirmados." type="distribution" unit="L"
         data={Object.entries(data.turns).map(([name, value]) => ({ name, value: Number(value) })).sort((a, b) => b.value - a.value)}
-        series={[{ key: 'value', name: 'Litros', color: green }]} />
+        series={[{ key: 'value', name: 'Litros', color: milkColor }]} />
     </div>
     <DirectionChart title="Producción por vaca" subtitle={`${cows.length} de ${data.cows.length} vacas con ordeños registrados. Compara en el período seleccionado.`}
       type="horizontal" unit="L" data={cows.map(c => ({ name: c.code, value: Number(c.liters) }))}
-      series={[{ key: 'value', name: 'Litros', color: blue }]} />
+      series={[{ key: 'value', name: 'Litros', color: milkColor }]} />
     </div><details className="dir-surface dir-collapse"><summary>Detalle de vacas ({data.cows.length})</summary>
       <ul>{data.cows.map(c => <li key={c.code}>{c.code}{c.name && ` · ${c.name}`}: {c.liters === null ? 'Sin ordeño registrado' : `${num(c.liters)} L (${c.records} registros)`}</li>)}</ul>
     </details></>
@@ -207,10 +205,10 @@ function Deliveries({ milk, cuyes }: { milk: Milk | null; cuyes: Cuyes | null })
   return <>
     <div className="dir-chart-grid">
       {milk && <DirectionChart title="Envíos de leche por estado" subtitle="Estado actual de los envíos con actividad en el período."
-        data={milkStatuses} series={[{ key: 'value', name: 'Envíos', color: blue }]} />}
+        data={milkStatuses} series={[{ key: 'value', name: 'Envíos', color: milkColor }]} />}
       {cuyes && <DirectionChart title="Entregas, pendientes y vencimientos" subtitle="Ventas de cuyes: entregas y vencimientos del período; pendientes al momento de consultar."
         data={[{ name: 'Entregadas', value: cuyes.sales.delivered }, { name: 'Pendientes', value: cuyes.sales.pending }, { name: 'Vencidas', value: cuyes.sales.expired }]}
-        series={[{ key: 'value', name: 'Registros', color: green }]} />}
+        series={[{ key: 'value', name: 'Registros', color: cuyesColor }]} />}
     </div>
     {milk && <div className="dir-surface dir-collapse"><h3>Recorrido de la leche</h3>
       <p>{num(milk.sent)} L recogidos · {num(milk.received)} L recibidos · {num(milk.reception_difference)} L de diferencia en recepciones comparables · {milk.pending} pendientes hoy</p>

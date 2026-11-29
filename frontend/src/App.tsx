@@ -33,6 +33,7 @@ import { ReassignReceiver } from './admin/ReassignReceiver'
 import { LotTracePage } from './admin/LotTracePage'
 import { FieldNotes } from './offline/FieldNotes'
 import { HelpPage } from './help/HelpPage'
+import { ThemeControl } from './components/ThemeControl'
 const CuyesPage = lazy(() => import('./cuyes/CuyesPage').then(module => ({ default: module.CuyesPage })))
 const SalesPage = lazy(() => import('./cuyes/SalesPage').then(module => ({ default: module.SalesPage })))
 const MilkAnalytics = lazy(() => import('./reports/MilkAnalytics').then(module => ({ default: module.MilkAnalytics })))
@@ -43,7 +44,8 @@ export function App() {
   const authScreen = pathname === '/acceso' || pathname === '/cuenta/clave'
   return <div className={authScreen ? 'auth-layout' : 'app-layout'}>
     <a className="skip-link" href="#contenido">Saltar al contenido</a>
-    <header className={authScreen ? 'auth-header' : undefined}><Link to="/" aria-label="SITRAP, inicio"><Logo /></Link><PwaControls /></header>
+    {pathname === '/acceso' && <div className="login-atmosphere" aria-hidden="true" />}
+    <header className={authScreen ? 'auth-header' : undefined}><Link className="brand-link" to="/" aria-label="SITRAP, inicio"><Logo /></Link><PwaControls /><ThemeControl /></header>
     <main id="contenido" tabIndex={-1}>
       {import.meta.env.VITE_SITRAP_DEMO === '1' && <Notice tone="warning">Demostración · Datos ficticios. No registrar operaciones reales en este entorno.</Notice>}
       {apiMode === 'mock' && <Notice tone="warning">Modo simulado · Los datos no están guardados en el servidor SITRAP.</Notice>}

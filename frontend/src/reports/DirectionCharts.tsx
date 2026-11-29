@@ -14,10 +14,11 @@ export function DirectionChart({ title, subtitle, data, series, type = 'bar', un
   title: string; subtitle: string; data: ChartRow[]; series: Series[]; type?: 'area' | 'bar' | 'horizontal' | 'distribution'; unit?: string
 }) {
   const id = useId().replaceAll(':', '')
-  const axes = { axisLine: false, tickLine: false, tick: { fill: '#485c54', fontSize: 12 } }
+  const axes = { axisLine: false, tickLine: false, tick: { fill: 'var(--color-chart-axis)', fontSize: 12 } }
   const format = (value: number | string) => `${directionNumber(value)}${unit ? ` ${unit}` : ''}`
-  const tooltip = <Tooltip cursor={{ fill: '#e7f0ec', stroke: '#a7bdb2' }}
-    contentStyle={{ border: '1px solid #bdd3c7', borderRadius: '.65rem', boxShadow: '0 4px 12px #15392f18' }}
+  const tooltip = <Tooltip cursor={{ fill: 'var(--color-chart-cursor)', stroke: 'var(--color-border-control)' }}
+    contentStyle={{ background: 'var(--color-surface-elevated, var(--color-surface))', color: 'var(--color-text)', border: '1px solid var(--color-border-control)', borderRadius: '.65rem', boxShadow: '0 4px 12px var(--color-shadow)' }}
+    labelStyle={{ color: 'var(--color-text)' }}
     formatter={value => value == null ? 'Sin dato' : format(String(value))} />
   const metric = series[0]
   const singlePeriod = type === 'area' && data.length === 1
@@ -46,12 +47,12 @@ export function DirectionChart({ title, subtitle, data, series, type = 'bar', un
             <defs><linearGradient id={`fill-${id}`} x1="0" y1="0" x2="0" y2="1">
               <stop offset="0%" stopColor={series[0].color} stopOpacity={0.32} /><stop offset="100%" stopColor={series[0].color} stopOpacity={0.03} />
             </linearGradient></defs>
-            <CartesianGrid vertical={false} stroke="#e1ebe6" /><XAxis dataKey="name" minTickGap={16} {...axes} />
+            <CartesianGrid vertical={false} stroke="var(--color-chart-grid)" /><XAxis dataKey="name" minTickGap={16} {...axes} />
             <YAxis width={48} {...axes} />{tooltip}
             <Area type="monotone" dataKey={series[0].key} name={series[0].name} stroke={series[0].color}
               fill={`url(#fill-${id})`} strokeWidth={3} dot={{ r: 3 }} activeDot={{ r: 6 }} isAnimationActive={false} />
           </AreaChart> : <BarChart data={data} margin={{ top: 12, right: 16, left: 0, bottom: 0 }} barGap={3}>
-            <CartesianGrid vertical={false} stroke="#e1ebe6" />
+            <CartesianGrid vertical={false} stroke="var(--color-chart-grid)" />
             <XAxis dataKey="name" minTickGap={16} {...axes} /><YAxis width={48} {...axes} />
             {tooltip}{series.length > 1 && <Legend />}
             {series.map(s => <Bar key={s.key} dataKey={s.key} name={s.name} fill={s.color} radius={[5, 5, 0, 0]}

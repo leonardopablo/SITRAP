@@ -8,7 +8,7 @@ export default defineConfig(({ mode }) => ({
   plugins: [react(), tailwindcss(), VitePWA({
     strategies: 'injectManifest', srcDir: 'src', filename: 'sw.ts', registerType: 'prompt', injectRegister: null,
     includeAssets: ['brand/*', 'illustrations/*'],
-    manifest: { name: 'SITRAP — Trazabilidad', short_name: 'SITRAP', description: 'Cada producto tiene una historia', lang: 'es-PE', start_url: '/', scope: '/', display: 'standalone', theme_color: '#237a57', background_color: '#f5f5f7', icons: [
+    manifest: { name: 'SITRAP — Trazabilidad', short_name: 'SITRAP', description: 'Cada producto tiene una historia', lang: 'es-PE', start_url: '/', scope: '/', display: 'standalone', theme_color: '#f4f7f3', background_color: '#f4f7f3', icons: [
       { src: '/brand/icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
       { src: '/brand/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
       { src: '/brand/icon-512-maskable.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },

@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test'
+import { chooseTheme } from '../e2e-support/theme'
 
-test('Dirección entra al panel de consulta, filtra centros y no administra', async ({ page }) => {
+test('Dirección entra al panel de consulta, filtra centros y no administra', async ({ page }, info) => {
   await page.goto('/acceso')
   await page.getByLabel('Usuario', { exact: true }).fill('direccion-prueba')
   await page.getByLabel('Contraseña', { exact: true }).fill('Director-test-2026!')
@@ -13,6 +14,15 @@ test('Dirección entra al panel de consulta, filtra centros y no administra', as
   const chart = page.getByRole('region', { name: 'Población de cuyes' })
   const events = page.getByRole('region', { name: 'Nacimientos, muertes y destetes' })
   await expect(events.locator('svg.recharts-surface').first()).toBeVisible()
+  for (const [mode, width, color] of [['dark', 1280, 'rgb(24, 39, 74)'], ['light', 390, 'rgb(255, 255, 255)']] as const) {
+    await page.setViewportSize({ width, height: 844 })
+    await chooseTheme(page, mode)
+    await expect(events).toHaveCSS('background-color', color)
+    await expect(events.locator('.recharts-bar-rectangle [fill="var(--color-chart-births)"]').first()).toHaveCSS('fill',
+      mode === 'dark' ? 'rgb(10, 233, 138)' : 'rgb(20, 99, 68)')
+    await events.locator('.recharts-surface').first().scrollIntoViewIfNeeded()
+    await page.screenshot({ path: info.outputPath(`direccion-${mode}.png`) })
+  }
   await chart.getByText('Ver valores exactos').click()
   await expect(chart.getByRole('cell', { name: '10', exact: true })).toBeVisible()
   await page.getByRole('button', { name: 'Galpones', exact: true }).click()
