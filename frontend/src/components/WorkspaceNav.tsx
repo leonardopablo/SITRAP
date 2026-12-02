@@ -38,7 +38,10 @@ export function WorkspaceNav({ role }: { role: Role }) {
 
   return <nav className="workspace-nav" aria-label="Navegación principal">
     <div className={`workspace-nav__scroller${edges.left ? ' has-more-left' : ''}${edges.right ? ' has-more-right' : ''}`} ref={scroller}>
-      {navigation[role].map(item => <NavLink key={item.to} to={item.to} end><NavIcon name={item.icon} /><span>{item.label}</span></NavLink>)}
+      {navigation[role].map(item => <NavLink key={item.to} to={item.to} end>
+        <span className="workspace-nav__glyph" aria-hidden="true"><NavIcon name={item.icon} /></span>
+        <span>{item.label}</span>
+      </NavLink>)}
     </div>
   </nav>
 }

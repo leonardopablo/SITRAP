@@ -2,17 +2,26 @@ import { useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { Link } from 'react-router-dom'
+import { RefreshCw } from 'lucide-react'
 import { api, apiMode } from '../api/client'
 import { useAuth } from '../auth/AuthProvider'
 import { useWorkspace } from '../auth/workspace'
 import { Button, Notice } from '../components/ui'
+import { CuyIcon } from '../components/CuyIcon'
+import { ModuleHero } from '../components/ModuleHero'
+import { SelectControl } from '../components/SelectControl'
 import { db, listEvents } from '../offline/db'
 import { useConnection } from '../offline/SyncPanel'
 import { applyChanges } from '../offline/prepare'
 import { allPages, makeCuyCommand, submitCuyCommand } from './actions'
 import { ConfigPanel } from './ConfigPanel'
 import { OperationForm } from './OperationForm'
+import { categoryNames, GalponeroInventory, GalponeroOverview, qualityName } from './GalponeroInventory'
 import { limaToday, purposes, type Count, type CuyType, type Daily, type Dashboard, type Destination, type Ledger, type Pen, type Shed, type Transfer } from './types'
+
+const dateLabel = new Intl.DateTimeFormat('es-PE', { dateStyle: 'medium', timeZone: 'UTC' })
+const dayLabel = (value: string) => dateLabel.format(new Date(`${value}T00:00:00Z`))
+const movementNames: Record<string, string> = { OPEN: 'Apertura por conteo físico', BIRTH: 'Nacimiento', DEATH: 'Mortalidad', WEAN: 'Destete', MOVE: 'Traslado', DISPATCH: 'Despacho', RECEIVE: 'Recepción', RECLASS: 'Reclasificación', COUNT: 'Conteo', ADJUST: 'Ajuste de inventario', COMPENSATE: 'Compensación' }
 
 export function CuyesPage() {
   const { account } = useAuth()
@@ -20,6 +29,7 @@ export function CuyesPage() {
   const online = useConnection()
   const cache = useQueryClient()
   const admin = assignment?.role === 'ADMIN'
+  const worker = assignment?.role === 'GALPONERO'
   const [shedId, setShedId] = useState('')
   const [penId, setPenId] = useState('')
   const [month, setMonth] = useState(limaToday().slice(0, 7))
@@ -51,6 +61,9 @@ export function CuyesPage() {
   const selectedShed = scopeSheds.find(s => s.id === shedId) ?? scopeSheds[0]
   const visiblePens = pens.filter(p => p.shed_id === selectedShed?.id)
   const pen = visiblePens.find(p => p.id === penId) ?? visiblePens[0]
+  const cuyEvents = (events ?? []).filter(e => e.command.type.startsWith('CUY_'))
+  const movements = query.data?.ledger.filter(m => m.lines.some(l => l.snapshot.pen_id === pen?.id) || pen?.occupations.some(o => o.id === m.metadata?.occupation_id)) ?? []
+  const selectShed = (id: string) => { setShedId(id); setPenId('') }
   const refresh = () => {
     void cache.invalidateQueries({ queryKey: ['cuyes'] })
     if (account && navigator.onLine) void applyChanges(account.id).catch(() => { /* explicit preparation remains available */ })
@@ -63,23 +76,36 @@ export function CuyesPage() {
       setMessage(await submitCuyCommand(account!.id, command)); refresh()
     } catch (e) { setMessage((e as Error).message) } finally { setBusy(false) }
   }
-  if (apiMode === 'mock') return <Notice tone="warning">Cuyes requiere la API real. No se crean saldos simulados. Configura VITE_API_MODE=http.</Notice>
-  return <section className="stack cuyes-module"><h1>Cuyes · Inventario por poza</h1>
-    <p>Saldo confirmado del servidor. Las novedades pendientes de un teléfono no están incluidas.</p>
-    <Link to="/sincronizacion">Preparar dispositivo / revisar sincronización</Link>
+  const hero = <ModuleHero area="Cuyes · Inventario" title="Cuyes · Inventario por poza" description="Elige un galpón y consulta la ocupación, los conteos y el Kardex de sus pozas." icon={<CuyIcon size={28} />} />
+  if (apiMode === 'mock') return <section className="stack module-layout cuyes-module">{hero}<Notice tone="warning">Conéctate al servidor de SITRAP para consultar el inventario.</Notice></section>
+  const operation = <OperationForm key={`${assignment?.id}:${pen?.id}`} accountId={account!.id} admin={admin} worker={worker} online={online} pen={pen} pens={pens} sheds={scopeSheds} destinations={query.data?.destinations ?? []} onSaved={refresh} />
+  return <section className={`stack cuyes-module module-layout${worker ? ' cuy-worker' : ''}`}>{hero}
+    {worker ? <GalponeroOverview center={assignment?.location_name || pen?.center || pens.find(p => p.center_id === assignment?.location_id)?.center} online={online}
+      queue={cuyEvents.filter(e => e.status !== 'APLICADA' && e.status !== 'RECHAZADA').length}
+      review={cuyEvents.filter(e => e.status === 'RECHAZADA' && !e.reviewed_at).length} hasPen={!!pen} />
+      : <div className="card module-card-row"><div><strong>Inventario confirmado</strong><p>No incluye novedades pendientes de sincronizar.</p></div><Link className="button secondary" to="/sincronizacion"><RefreshCw size={17} aria-hidden="true" /> Preparar dispositivo / revisar sincronización</Link></div>}
     {!online && <Notice tone="warning">Sin conexión: se muestra la última copia autorizada, no un saldo en tiempo real. Solo nacimientos y mortalidad pueden guardarse localmente.</Notice>}
     {query.isPending && online && <Notice>Cargando inventario…</Notice>}{query.isError && <Notice tone="error">{(query.error as Error).message}</Notice>}
     {admin && online && <ConfigPanel accountId={account!.id} pens={pens} sheds={sheds} onSaved={refresh} />}
-    <div className="card stack form"><label>Galpón<select aria-label="Galpón" value={selectedShed?.id ?? ''} onChange={e => { setShedId(e.target.value); setPenId('') }}><option value="">Selecciona</option>{scopeSheds.map(s => <option key={s.id} value={s.id}>{s.name} · {s.code}</option>)}</select></label>
-      <label>Poza<select aria-label="Poza" value={pen?.id ?? ''} onChange={e => setPenId(e.target.value)}><option value="">Selecciona</option>{visiblePens.map(p => <option key={p.id} value={p.id}>{p.code} · {p.population}/{p.capacity}</option>)}</select></label>
+    {worker ? <GalponeroInventory sheds={scopeSheds} shed={selectedShed} pens={visiblePens} pen={pen} online={online} ready={online ? !!query.data : copies !== undefined} selectShed={selectShed} selectPen={setPenId} /> : <>
+    <div className="card stack module-panel"><h2>Explorar galpones y pozas</h2><div className="module-controls">
+      <div className="field"><label htmlFor="inventory-shed">Galpón</label><SelectControl id="inventory-shed" value={selectedShed?.id ?? ''} onChange={e => { setShedId(e.target.value); setPenId('') }}><option value="">Selecciona</option>{scopeSheds.map(s => <option key={s.id} value={s.id}>{s.name} · {s.code}</option>)}</SelectControl></div>
+      <div className="field"><label htmlFor="inventory-pen">Poza</label><SelectControl id="inventory-pen" value={pen?.id ?? ''} onChange={e => setPenId(e.target.value)}><option value="">Selecciona</option>{visiblePens.map(p => <option key={p.id} value={p.id}>{p.code} · {p.population}/{p.capacity}</option>)}</SelectControl></div>
     </div>
-    <div className="cuy-grid">{visiblePens.map(p => <button type="button" className="card" key={p.id} onClick={() => setPenId(p.id)} aria-pressed={pen?.id === p.id}><strong>{p.code}</strong><p>{purposes[p.purpose]}</p><p>{p.population} / {p.capacity} animales</p>{p.overcapacity && <strong>¡Sobrecapacidad!</strong>}</button>)}</div>
-    {pen && <section className="card stack"><h2>{pen.code} · {pen.center}</h2><p>{purposes[pen.purpose]} · {pen.active ? 'Activa' : 'Inactiva'} · Machos {pen.totals.MACHO} · Hembras {pen.totals.HEMBRA} · Lactantes {pen.totals.LACTANTE}</p>
-      <p>Último conteo: {pen.last_count ?? 'sin conteo'} · Último cierre: {pen.last_close ?? 'sin cierre'}</p>
-      {pen.occupations.map(o => <details key={o.id} className="card"><summary>Lote {o.lot.id.slice(0, 8)} · {o.lot.provenance} {o.closed_on && '· ocupación cerrada'}</summary><p>Edad: {o.lot.age_days_min === null ? 'edad desconocida' : `${o.lot.age_days_min}–${o.lot.age_days_max} días`}</p><p>Apertura del lote: {o.lot.opened_on}{pen.purpose.startsWith('RECRIA') && ` · ${o.lot.rearing_days} días en recría`}</p><p>Antigüedad reproductiva: {o.lot.reproductive_days === null ? 'desconocida' : `${o.lot.reproductive_days} días`}</p>{o.lot.parent_id && <p>Lote de origen: {o.lot.parent_id} · Ocupación madre: {o.lot.source_occupation_id}</p>}{o.balances.map(b => <p key={`${b.category}:${b.quality}`}>{b.category} · {b.quality}: <strong>{b.quantity}</strong></p>)}</details>)}
+    </div>
+    <div className="cuy-grid">{visiblePens.map(p => <button type="button" className="card module-tile" key={p.id} onClick={() => setPenId(p.id)} aria-pressed={pen?.id === p.id}><strong>{p.code}</strong><p>{purposes[p.purpose]}</p><p><strong className="module-count">{p.population}</strong> de {p.capacity} plazas</p>{p.overcapacity && <span className="badge">Sobrecapacidad</span>}</button>)}</div>
+    </>}
+    {worker && selectedShed && operation}
+    {pen && <section className="card stack"><div className="module-heading"><h2 id={worker ? 'cuy-pen-detail' : undefined} tabIndex={worker ? -1 : undefined}>{pen.code} · {pen.center}</h2><span className="badge">{purposes[pen.purpose]} · {pen.active ? 'Activa' : 'Inactiva'}</span></div>
+      <dl className="cuy-pen-stats">{Object.entries(categoryNames).map(([key, name]) => <div key={key}><dt>{name}</dt><dd>{pen.totals[key] ?? 0}</dd></div>)}</dl>
+      <p className="help">Último conteo: {pen.last_count ? dayLabel(pen.last_count) : 'sin conteo'} · Último cierre: {pen.last_close ? dayLabel(pen.last_close) : 'sin cierre'}</p>
+      {!pen.occupations.length && <p className="help">Esta poza aún no tiene lotes registrados.</p>}
+      {pen.occupations.map(o => <details key={o.id} className="card"><summary>{o.lot.provenance} · {dayLabel(o.lot.opened_on)} {o.closed_on && '· ocupación cerrada'}</summary><p>Edad: {o.lot.age_days_min === null ? 'edad desconocida' : `${o.lot.age_days_min}–${o.lot.age_days_max} días`}</p>{pen.purpose.startsWith('RECRIA') && <p>{o.lot.rearing_days} días en recría</p>}<p>Antigüedad reproductiva: {o.lot.reproductive_days === null ? 'desconocida' : `${o.lot.reproductive_days} días`}</p>{o.balances.map(b => <p key={`${b.category}:${b.quality}`}>{b.category} · {b.quality}: <strong>{b.quantity}</strong></p>)}<details className="transfer-reference"><summary>Referencia del lote</summary><p><code>{o.lot.id}</code></p>{o.lot.parent_id && <p>Origen: <code>{o.lot.parent_id}</code></p>}{o.lot.source_occupation_id && <p>Ocupación madre: <code>{o.lot.source_occupation_id}</code></p>}</details></details>)}
     </section>}
-    <OperationForm key={`${assignment?.id}:${pen?.id}`} accountId={account!.id} admin={admin} pen={pen} pens={pens} sheds={scopeSheds} destinations={query.data?.destinations ?? []} onSaved={refresh} />
-    <section className="card stack"><h2>Novedades de este dispositivo</h2>{events?.filter(e => e.command.type.startsWith('CUY_')).map(e => <article key={e.event_id}><strong>{e.command.type} · {String(e.command.payload.date)} · {e.status === 'RECHAZADA' ? e.reviewed_at ? 'Rechazada · revisión reconocida, sin aplicar' : 'Requiere revisión' : e.status}</strong><p>{e.error?.message}</p><small>UUID {e.event_id}; la intención original se conserva.</small>{e.reviewed_at && <p>Revisión local: {e.review_reason} · {e.reviewed_at}</p>}{e.status === 'RECHAZADA' && !e.reviewed_at && <div className="stack"><p>Esto NO aplica el hecho rechazado ni cambia el saldo. Revisa el Kardex y, si corresponde, registra una nueva intención desde el formulario.</p><label>Motivo de reconocimiento de la revisión<input value={reason} onChange={event => setReason(event.target.value)} maxLength={500} /></label><Button disabled={!online || !reason.trim()} variant="secondary" onClick={() => void db.events.update(e.event_id, { reviewed_at: new Date().toISOString(), review_reason: reason.trim() })}>Reconocer revisión sin aplicar inventario</Button></div>}</article>)}</section>
+    {!worker && operation}
+    <section className="card stack cuy-history"><h2 id={worker ? 'cuy-device' : undefined} tabIndex={worker ? -1 : undefined}>Novedades de este dispositivo</h2>
+      {!cuyEvents.length && <p className="help">No hay novedades de cuyes registradas en este dispositivo.</p>}
+      {cuyEvents.map(e => <article key={e.event_id}><strong>{movementNames[e.command.type.slice(4)] ?? e.command.type} · {String(e.command.payload.date)} · {e.status === 'RECHAZADA' ? e.reviewed_at ? 'Rechazada · revisión reconocida, sin aplicar' : 'Requiere revisión' : ({ PENDIENTE: 'Por sincronizar', ENVIANDO: 'Enviando', APLICADA: 'Confirmada', REQUIERE_SESION: 'Requiere iniciar sesión', ESPERA_DEPENDENCIA: 'En espera de otra novedad' })[e.status]}</strong><p>{e.error?.message}</p><details className="transfer-reference"><summary>Referencia de la novedad</summary><code>{e.event_id}</code></details>{e.reviewed_at && <p>Revisión local: {e.review_reason} · {e.reviewed_at}</p>}{e.status === 'RECHAZADA' && !e.reviewed_at && <div className="stack"><p>Esto NO aplica el hecho rechazado ni cambia el saldo. Revisa el Kardex y, si corresponde, registra una nueva intención desde el formulario.</p><label>Motivo de reconocimiento de la revisión<input value={reason} onChange={event => setReason(event.target.value)} maxLength={500} /></label><Button disabled={!online || !reason.trim()} variant="secondary" onClick={() => void db.events.update(e.event_id, { reviewed_at: new Date().toISOString(), review_reason: reason.trim() })}>Reconocer revisión sin aplicar inventario</Button></div>}</article>)}</section>
     {online && query.data && <>
       <section className="card stack"><h2>Tablero confirmado</h2><label>Ámbito del tablero<select value={boardScope} onChange={e => setBoardScope(e.target.value)}><option value="">Todos mis ámbitos autorizados</option>{[...new Map(pens.map(p => [p.center_id, p.center])).entries()].map(([id, name]) => <option key={id} value={`center_id=${id}`}>Centro: {name}</option>)}{scopeSheds.map(s => <option key={s.id} value={`shed_id=${s.id}`}>Galpón: {s.name}</option>)}{pens.map(p => <option key={p.id} value={`pen_id=${p.id}`}>Poza: {p.code}</option>)}</select></label><label>Mes de indicadores<input type="month" max={limaToday().slice(0, 7)} value={month} onChange={e => setMonth(e.target.value)} /></label>
         <p>Población: {query.data.dashboard.population} · En tránsito: {query.data.dashboard.in_transit}</p><p>Actualizado: {new Date(query.data.dashboard.updated_at).toLocaleString('es-PE', { timeZone: 'America/Lima' })}</p>
@@ -95,7 +121,12 @@ export function CuyesPage() {
         {query.data.dashboard.alerts.map(a => <article key={a.id}><Notice tone="warning">{a.text}</Notice>{admin && <Button disabled={busy} onClick={() => void action('CUY_RESOLVE', { alert_id: a.id })}>Resolver alerta con motivo</Button>}</article>)}
         {admin && <Button disabled={busy} onClick={() => void action('CUY_ALERTS', {})}>Evaluar alertas de antigüedad y rendimiento</Button>}
       </section>
-      <section className="card stack"><h2>Kardex de {pen?.code ?? 'poza'}</h2>{query.data.ledger.filter(m => m.lines.some(l => l.snapshot.pen_id === pen?.id) || pen?.occupations.some(o => o.id === m.metadata?.occupation_id)).map(m => <article className="card" key={m.id}><h3>{m.kind} · {m.date}</h3><p>{m.actor} · {m.reason} · Registrado {m.registered_at}</p>{m.kind === 'BIRTH' && <p>Nacidos vivos {String(m.metadata.live)} · Natimortos {String(m.metadata.stillborn)}</p>}{m.lines.map((l, i) => <p key={i}>{l.snapshot.center}/{l.snapshot.shed}/{l.snapshot.pen} · lote {l.snapshot.lot_id.slice(0, 8)} · {l.category}/{l.quality}: {l.delta > 0 ? '+' : ''}{l.delta}</p>)}{admin && ['BIRTH', 'DEATH', 'WEAN', 'MOVE', 'RECLASS'].includes(m.kind) && <Button disabled={busy} variant="secondary" onClick={() => void action('CUY_COMPENSATE', { movement_id: m.id })}>Registrar compensación con motivo</Button>}</article>)}</section>
+      <section className="card stack cuy-history"><h2 id={worker ? 'cuy-kardex' : undefined} tabIndex={worker ? -1 : undefined}>Kardex de {pen?.code ?? 'poza'}</h2>
+        {!movements.length && <p className="help">{pen ? 'No hay movimientos confirmados para esta poza.' : 'Selecciona una poza para consultar sus movimientos.'}</p>}
+        {movements.map(m => <article key={m.id}><h3>{movementNames[m.kind] ?? m.kind} · {dayLabel(m.date)}</h3><p>{m.actor} · {m.reason}</p>{m.kind === 'BIRTH' && <p>Nacidos vivos {String(m.metadata.live)} · Natimortos {String(m.metadata.stillborn)}</p>}
+          {m.lines.map((l, i) => <p key={i}>{l.snapshot.pen} · {categoryNames[l.category] ?? l.category} · {qualityName(l.quality)}: <strong>{l.delta > 0 ? '+' : ''}{l.delta}</strong></p>)}
+          <details className="transfer-reference"><summary>Referencias del movimiento</summary><p>Registrado: {new Date(m.registered_at).toLocaleString('es-PE', { timeZone: 'America/Lima' })}</p>{m.lines.map((l, i) => <p key={i}>{l.snapshot.center} / {l.snapshot.shed} / {l.snapshot.pen} · lote <code>{l.snapshot.lot_id}</code></p>)}</details>
+          {admin && ['BIRTH', 'DEATH', 'WEAN', 'MOVE', 'RECLASS'].includes(m.kind) && <Button disabled={busy} variant="secondary" onClick={() => void action('CUY_COMPENSATE', { movement_id: m.id })}>Registrar compensación con motivo</Button>}</article>)}</section>
     </>}
   </section>
 }

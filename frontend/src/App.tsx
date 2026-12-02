@@ -47,7 +47,6 @@ export function App() {
     {pathname === '/acceso' && <div className="login-atmosphere" aria-hidden="true" />}
     <header className={authScreen ? 'auth-header' : undefined}><Link className="brand-link" to="/" aria-label="SITRAP, inicio"><Logo /></Link><PwaControls /><ThemeControl /></header>
     <main id="contenido" tabIndex={-1}>
-      {import.meta.env.VITE_SITRAP_DEMO === '1' && <Notice tone="warning">Demostración · Datos ficticios. No registrar operaciones reales en este entorno.</Notice>}
       {apiMode === 'mock' && <Notice tone="warning">Modo simulado · Los datos no están guardados en el servidor SITRAP.</Notice>}
       <Routes>
         <Route path="/" element={<section className="card form"><Illustration kind="route" /><h1>Cada producto tiene una historia</h1><p>Seguimos el camino de la leche, desde su origen.</p><Link className="button" to="/acceso">Ingresar</Link></section>} />

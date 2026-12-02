@@ -1,5 +1,5 @@
 import { useId } from 'react'
-import { Area, AreaChart, Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
+import { Area, AreaChart, Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 
 export const directionNumber = (value: number | string) => Number(value).toLocaleString('es-PE', { maximumFractionDigits: 3 })
 export const directionMonth = (value: string) => {
@@ -10,8 +10,8 @@ export const directionMonth = (value: string) => {
 type ChartRow = { name: string; [key: string]: string | number }
 type Series = { key: string; name: string; color: string }
 
-export function DirectionChart({ title, subtitle, data, series, type = 'bar', unit = '' }: {
-  title: string; subtitle: string; data: ChartRow[]; series: Series[]; type?: 'area' | 'bar' | 'horizontal' | 'distribution'; unit?: string
+export function DirectionChart({ title, subtitle, data, series, type = 'bar', unit = '', wide = false }: {
+  title: string; subtitle: string; data: ChartRow[]; series: Series[]; type?: 'area' | 'bar' | 'horizontal' | 'distribution'; unit?: string; wide?: boolean
 }) {
   const id = useId().replaceAll(':', '')
   const axes = { axisLine: false, tickLine: false, tick: { fill: 'var(--color-chart-axis)', fontSize: 12 } }
@@ -25,9 +25,12 @@ export function DirectionChart({ title, subtitle, data, series, type = 'bar', un
   const inline = type === 'horizontal' || type === 'distribution'
   const maximum = Math.max(0, ...data.map(row => Number(row[metric.key])))
   const total = type === 'distribution' ? data.reduce((sum, row) => sum + Number(row[metric.key]), 0) : 0
-  return <section className="dir-surface dir-chart" aria-labelledby={`title-${id}`}>
-    <h3 id={`title-${id}`}>{title}</h3><p>{subtitle}</p>
+  return <section className={`dir-surface dir-chart${wide ? ' dir-chart--wide' : ''}`} aria-labelledby={`title-${id}`}>
+    <header className="dir-chart-heading"><h3 id={`title-${id}`}>{title}</h3><p>{subtitle}</p></header>
     {!data.length ? <div className="dir-empty">Sin registros en el período.</div> : <>
+      {series.length > 1 && <ul className="dir-chart-legend" aria-label="Series del gráfico">
+        {series.map(s => <li key={s.key}><span style={{ background: s.color }} aria-hidden="true" />{s.name}</li>)}
+      </ul>}
       {singlePeriod ? <div className="dir-chart-stat">
         <span>{data[0].name}</span><strong>{format(data[0][metric.key])}</strong>
         <p>Solo hay un mes con datos. Selecciona un período más amplio para comparar.</p>
@@ -54,7 +57,7 @@ export function DirectionChart({ title, subtitle, data, series, type = 'bar', un
           </AreaChart> : <BarChart data={data} margin={{ top: 12, right: 16, left: 0, bottom: 0 }} barGap={3}>
             <CartesianGrid vertical={false} stroke="var(--color-chart-grid)" />
             <XAxis dataKey="name" minTickGap={16} {...axes} /><YAxis width={48} {...axes} />
-            {tooltip}{series.length > 1 && <Legend />}
+            {tooltip}
             {series.map(s => <Bar key={s.key} dataKey={s.key} name={s.name} fill={s.color} radius={[5, 5, 0, 0]}
               maxBarSize={32} isAnimationActive={false} />)}
           </BarChart>}

@@ -3,7 +3,7 @@ from decimal import Decimal
 from zoneinfo import ZoneInfo
 
 from django.db import IntegrityError, transaction
-from django.db.models import Q
+from django.db.models import F, Q
 from django.utils import timezone
 
 from apps.accounts.access import is_admin, location_ids, require_role
@@ -18,7 +18,9 @@ from apps.traceability.models import Lot
 
 
 def scoped_milkings(actor):
-    query = Milking.objects.select_related("production__current_version", "production__product")
+    query = Milking.objects.select_related(
+        "production__current_version", "production__product", "center", "turn"
+    )
     return (
         query if is_admin(actor) else query.filter(center_id__in=location_ids(actor, "PRODUCCION"))
     )
@@ -34,7 +36,11 @@ def eligible_cows(center_id, date):
 def milking_data(milking, actor):
     production = milking.production
     version = production.current_version
-    details = list(version.details.order_by("animal_id").values("animal_id", "liters"))
+    details = list(
+        version.details.order_by("animal_id").values(
+            "animal_id", "liters", animal_code=F("animal__code"), animal_name=F("animal__name")
+        )
+    )
     eligible = set(eligible_cows(milking.center_id, milking.date).values_list("id", flat=True))
     complete = (
         bool(details)
@@ -86,9 +92,11 @@ def milking_data(milking, actor):
         "production_id": str(production.id),
         "product_id": str(production.product_id),
         "center_id": str(milking.center_id),
+        "center_name": milking.center.name,
         "responsible_id": str(production.responsible_id),
         "date": milking.date.isoformat(),
         "turn_id": str(milking.turn_id),
+        "turn_name": milking.turn.name,
         "state": production.state,
         "lock_version": production.lock_version,
         "version_id": str(version.id),
@@ -97,6 +105,8 @@ def milking_data(milking, actor):
         "details": [
             {
                 "animal_id": str(row["animal_id"]),
+                "animal_code": row["animal_code"],
+                "animal_name": row["animal_name"],
                 "liters": None if row["liters"] is None else f"{row['liters']:.3f}",
             }
             for row in details

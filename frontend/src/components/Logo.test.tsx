@@ -1,9 +1,11 @@
 import { render, screen } from '@testing-library/react'
 import { Logo } from './Logo'
 
-it('usa el logo completo en cabecera y el símbolo compacto con nombre accesible', () => {
+it('incluye las variantes del logo completo y conserva el símbolo compacto', () => {
   const { rerender } = render(<Logo />)
-  expect(screen.getByRole('img', { name: 'SITRAP' })).toHaveAttribute('src', '/brand/sitrap-logo.svg')
+  expect(screen.getAllByAltText('SITRAP').map(logo => logo.getAttribute('src'))).toEqual([
+    '/brand/sitrap-logo.svg', '/brand/sitrap-logo-dark.svg',
+  ])
   rerender(<Logo compact />)
   expect(screen.getByRole('img', { name: 'SITRAP' })).toHaveAttribute('src', '/brand/sitrap-icon.svg')
 })

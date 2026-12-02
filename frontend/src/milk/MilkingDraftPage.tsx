@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { api, apiMode } from '../api/client'
@@ -10,10 +10,12 @@ import { createCommand } from '../api/commands'
 import { db, enqueue, getDevice, readCopy, saveCopy } from '../offline/db'
 import { useConnection } from '../offline/SyncPanel'
 import { Button, Field, Notice } from '../components/ui'
+import { SelectControl } from '../components/SelectControl'
 import { confirmable, draftDetails, formatLitres, parseLitres } from './draft'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { AcceptedMark } from '../components/AcceptedMark'
 import { syncAccount } from '../offline/sync'
+import { cowLabel, ProductionCows, ProductionSummary } from './ProductionDisplay'
 
 interface Draft { id: string; production_id: string; product_id: string; version_id: string; center_id: string; date: string; shift_id: string; values: Record<string, string>; last_event_id: string; next_version: number; confirm_event_id?: string; lot_id?: string }
 const todayLima = () => { const parts = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Lima', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(new Date()); const get = (key: string) => parts.find(part => part.type === key)?.value ?? ''; return `${get('year')}-${get('month')}-${get('day')}` }
@@ -30,6 +32,9 @@ export function MilkingDraftPage() {
   const [saving, setSaving] = useState(false)
   const [ready, setReady] = useState(false)
   const [review, setReview] = useState(false)
+  const reviewHeading = useRef<HTMLHeadingElement>(null)
+  const reviewTrigger = useRef<HTMLButtonElement>(null)
+  useEffect(() => { if (review) reviewHeading.current?.focus() }, [review])
   const [animals, setAnimals] = useState<Animal[]>([])
   const [offlineTurns, setOfflineTurns] = useState<{ id: string; name: string; active: boolean }[]>([])
   const [offlineProducts, setOfflineProducts] = useState<{ id: string }[]>([])
@@ -138,20 +143,27 @@ export function MilkingDraftPage() {
     {confirmed && <Notice tone="success">Este ordeño del {draft?.date} ya fue confirmado. Para otra fecha o turno, inicia un registro nuevo; no se modificará este lote. Solo puede existir un ordeño por centro, fecha y turno.</Notice>}
     {confirmed && <Button type="button" onClick={() => void startAnother()}>Iniciar otro ordeño</Button>}
     {!confirmed && <><div className="field"><label htmlFor="milking-date">Fecha de ordeño</label><input id="milking-date" type="date" value={date} readOnly /><span className="help">Solo se registra la fecha de hoy en Perú.</span></div>
-    <div className="field"><label htmlFor="milking-shift">Turno</label><select id="milking-shift" value={shift} onChange={event => setShift(event.target.value)}><option value="">Selecciona turno</option>{(online ? turns.data?.results : offlineTurns)?.filter(item => item.active).map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></div>
+    <div className="field">
+      <label htmlFor="milking-shift">Turno</label>
+      <SelectControl id="milking-shift" value={shift} onChange={event => setShift(event.target.value)}>
+        <option value="">Selecciona turno</option>
+        {(online ? turns.data?.results : offlineTurns)?.filter(item => item.active).map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
+      </SelectControl>
+    </div>
     <p className="help">Centro: {assignment?.location_name}. Vacío significa sin dato; 0 L significa cero explícito.</p>
     {animals.length === 0 && <Notice tone="warning">No hay vacas activas descargadas. Consulta Vacas con conexión y prepara el dispositivo.</Notice>}
     {animals.map(animal => <Field key={animal.id} label={`${animal.code}${animal.name ? ` · ${animal.name}` : ''} (L)`} inputMode="decimal" value={values[animal.id] ?? ''} onChange={event => setValues(previous => ({ ...previous, [animal.id]: event.target.value }))} />)}
     <p className="quantity">Total: {formatLitres(total)}</p>
     {invalid && <Notice tone="error">{invalid}</Notice>}
     {error && <Notice tone="error">{error}</Notice>}
-    <div className="row"><Button busy={saving} disabled={!ready || !animals.length || !!invalid || !!draft?.confirm_event_id} onClick={() => void save()}>Guardar borrador</Button><Button variant="secondary" disabled={!draft || !!draft.confirm_event_id || !unchanged} onClick={() => setReview(true)}>Revisar producción</Button><Button variant="secondary" onClick={() => navigate('/sincronizacion')}>Ver pendientes</Button></div>
-    {review && draft && !draft.confirm_event_id && <section className="card stack"><h2>Revisar antes de confirmar</h2><p>Fecha: {draft.date} · Turno: {draft.shift_id} · Centro: {assignment?.location_name}</p>
-      <ul>{animals.map(animal => <li key={animal.id}>{animal.code}: {draft.values[animal.id] === '' || draft.values[animal.id] === undefined ? 'Sin dato' : formatLitres(parseLitres(draft.values[animal.id]) ?? 0)}</li>)}</ul>
-      <p className="quantity">Total: {formatLitres(total)}</p>
+    <div className="milk-record__actions"><Button busy={saving} disabled={!ready || !animals.length || !!invalid || !!draft?.confirm_event_id} onClick={() => void save()}>Guardar borrador</Button><Button ref={reviewTrigger} variant="secondary" disabled={!draft || !!draft.confirm_event_id || !unchanged} onClick={() => setReview(true)}>Revisar producción</Button><Button variant="secondary" onClick={() => navigate('/sincronizacion')}>Ver pendientes</Button></div>
+    {review && draft && !draft.confirm_event_id && <section className="card stack milk-record milk-record__review" aria-labelledby="milking-review-title"><h2 ref={reviewHeading} tabIndex={-1} id="milking-review-title">Revisar antes de confirmar</h2>
+      <ProductionSummary date={draft.date} center={assignment?.location_name} shift={(online ? turns.data?.results : offlineTurns)?.find(item => item.id === draft.shift_id)?.name} total={formatLitres(animals.reduce((sum, animal) => sum + (parseLitres(draft.values[animal.id] ?? '') ?? 0), 0))} />
+      <h3>Litros por vaca</h3>
+      <ProductionCows entries={animals.map(animal => { const value = parseLitres(draft.values[animal.id] ?? ''); return { id: animal.id, label: cowLabel(animal), value: value === null ? 'Sin dato' : formatLitres(value) } })} />
       {!confirmable(animals, draft.values) && <Notice tone="warning">Completa cada vaca; el total debe ser mayor que 0 L.</Notice>}
       {draft.date !== todayLima() && <Notice tone="warning">Este borrador no corresponde a hoy. Puedes descartarlo desde <Link to="/historial">Historial</Link>.</Notice>}
-      <div className="row"><Button busy={saving} disabled={!confirmable(animals, draft.values) || draft.date !== todayLima()} onClick={() => void confirm()}>Confirmar producción</Button><Button variant="secondary" onClick={() => setReview(false)}>Volver a editar</Button></div>
+      <div className="milk-record__actions"><Button busy={saving} disabled={!unchanged || !confirmable(animals, draft.values) || draft.date !== todayLima()} onClick={() => void confirm()}>Confirmar producción</Button><Button variant="secondary" onClick={() => { setReview(false); reviewTrigger.current?.focus() }}>Volver a editar</Button></div>
     </section>}
     {draft && !draft.confirm_event_id && <Notice tone="warning">Borrador guardado en este teléfono. Pendiente de enviar. Evento {draft.last_event_id}. No confirmado en el sistema.</Notice>}
     {draft?.confirm_event_id && confirmation?.status !== 'APLICADA' && <Notice tone="warning">Confirmación guardada solo en este teléfono. Evento {draft.confirm_event_id}. El lote {draft.lot_id} todavía no existe en el servidor; no puedes enviar una entrega a otra persona hasta recibir acuse.</Notice>}

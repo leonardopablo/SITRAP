@@ -20,13 +20,12 @@ Usa el nombre exacto que imprima el primer comando. En otra terminal:
 cd frontend
 $env:VITE_API_MODE = 'http'
 $env:VITE_API_PROXY_TARGET = 'http://127.0.0.1:8002'
-$env:VITE_SITRAP_DEMO = '1'
 npm run dev -- --host 127.0.0.1 --port 5174 --strictPort
 ```
 
-Abre `http://127.0.0.1:5174`. No uses esa pestaña para datos reales: el frontend
-de demostración tiene otro origen y Django usa cookies de demo. La interfaz habitual
-mantiene su propia configuración.
+Abre `http://127.0.0.1:5174`. La interfaz no muestra un aviso de demostración:
+usa el puerto para distinguirla del entorno habitual. No registres operaciones
+reales en la demo; tiene otro origen y Django usa cookies de demo.
 
 Para revalidar el clon recién creado, antes de crear cuentas nuevas en él:
 

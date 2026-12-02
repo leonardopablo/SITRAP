@@ -58,6 +58,11 @@ class ProductionHistorySerializer(serializers.Serializer):
     details = CowDetail(many=True)
 
 
+class MilkingCowOutput(CowDetail):
+    animal_code = serializers.CharField()
+    animal_name = serializers.CharField(allow_blank=True)
+
+
 class MilkingSerializer(serializers.Serializer):
     replaces_id = serializers.UUIDField(allow_null=True)
     voided_at = serializers.DateTimeField(allow_null=True)
@@ -66,16 +71,18 @@ class MilkingSerializer(serializers.Serializer):
     production_id = serializers.UUIDField()
     product_id = serializers.UUIDField()
     center_id = serializers.UUIDField()
+    center_name = serializers.CharField()
     responsible_id = serializers.UUIDField()
     date = serializers.DateField()
     turn_id = serializers.UUIDField()
+    turn_name = serializers.CharField()
     state = serializers.ChoiceField(choices=["BORRADOR", "CONFIRMADA", "ANULADA"])
     lock_version = serializers.IntegerField()
     version_id = serializers.UUIDField()
     version_number = serializers.IntegerField()
     versions = ProductionHistorySerializer(many=True)
     quantity = serializers.DecimalField(max_digits=14, decimal_places=3)
-    details = CowDetail(many=True)
+    details = MilkingCowOutput(many=True)
     complete = serializers.BooleanField()
     capabilities = serializers.ListField(child=serializers.CharField())
 

@@ -60,7 +60,13 @@ export function PreparePage() {
       const transferId = crypto.randomUUID(); const versionId = crypto.randomUUID()
        const command = createCommand({ type: 'TRANSFER_CREATE', entity_id: transferId, device_id: device.device_id, payload: { version_id: versionId, line_id: crypto.randomUUID(), lot_id: lot.id, presentation_id: presentation.id, units: amount.toFixed(3), destination_id: destinationId, driver_id: driverId, receiver_id: receiverId } })
       await enqueue(account.id, command)
-      await saveCopy(account.id, 'transfer-draft', transferId, { version_id: versionId, lot_id: lot.id, units_presentation: amount, destination_id: destinationId, driver_id: driverId, receiver_id: receiverId, event_id: command.event_id })
+      await saveCopy(account.id, 'transfer-draft', transferId, {
+        version_id: versionId, lot_id: lot.id, units_presentation: amount, destination_id: destinationId,
+        driver_id: driverId, receiver_id: receiverId, event_id: command.event_id, origin_name: assignment.location_name,
+        destination_name: options.data.destinations.find(item => item.id === destinationId)?.name,
+        driver_name: options.data.drivers.find(item => item.id === driverId)?.name,
+        receiver_name: options.data.receivers.find(item => item.id === receiverId)?.name,
+      })
        setSaved(command.event_id)
        setTransferId(transferId)
        if (online && apiMode === 'http') await syncAccount(account.id)

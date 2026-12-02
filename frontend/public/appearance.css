@@ -33,7 +33,6 @@
   --color-focus: #205eb1;
   --color-shadow: #122e251b;
   --color-backdrop: #061a13aa;
-  --color-logo-ground: transparent;
   --color-hero-start: #13372d;
   --color-hero-end: #155b44;
   --color-hero-glow: #276447;
@@ -105,7 +104,6 @@
   --color-focus: var(--color-primary);
   --color-shadow: #0e193250;
   --color-backdrop: #0e1932c9;
-  --color-logo-ground: #edf6ef;
   --color-hero-start: var(--color-surface);
   --color-hero-end: var(--color-surface-secondary);
   --color-hero-glow: var(--color-surface-elevated);

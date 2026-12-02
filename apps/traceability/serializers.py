@@ -15,6 +15,11 @@ class LotSerializer(serializers.Serializer):
     created_at = serializers.DateTimeField()
 
 
+class LotListSerializer(LotSerializer):
+    center_name = serializers.CharField()
+    turn_name = serializers.CharField()
+
+
 class LineSerializer(serializers.Serializer):
     id = serializers.UUIDField()
     lot_id = serializers.UUIDField()
@@ -51,6 +56,13 @@ class TransferSerializer(serializers.Serializer):
     current_version = TransferVersionSerializer(allow_null=True)
     versions = TransferVersionSerializer(many=True)
     capabilities = serializers.ListField(child=serializers.CharField())
+
+
+class TransferDetailSerializer(TransferSerializer):
+    origin_name = serializers.CharField(allow_null=True)
+    destination_name = serializers.CharField(allow_null=True)
+    driver_name = serializers.CharField(allow_null=True)
+    receiver_name = serializers.CharField(allow_null=True)
 
 
 class TimelineSerializer(serializers.Serializer):

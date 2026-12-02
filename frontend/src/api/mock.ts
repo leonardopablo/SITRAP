@@ -17,9 +17,9 @@ const notifications = new Map<string, Notification[]>()
 const animals: Animal[] = []
 const mockUsers = demoAccounts.map(item => ({ id: item.id, username: item.username, name: item.name, active: true, change_password_required: item.change_password_required }))
 const mockAssignments = demoAccounts.flatMap(item => item.assignments.map(assignment => ({ ...assignment, user_id: item.id, active: true })))
-const catalogs: Record<string, { id: string; code?: string; name?: string; active?: boolean; type?: string; product_id?: string; center_id?: string; enabled?: boolean; content_base?: string; admits_fraction?: boolean }[]> = {
+const catalogs: Record<string, { id: string; code?: string; name?: string; active?: boolean; type?: string; product_id?: string; center_id?: string; unit_id?: string; enabled?: boolean; content_base?: string; admits_fraction?: boolean }[]> = {
   locations: [{ id: 'center-demo', code: 'CENTRO-DEMO', name: 'Centro demo', type: 'CENTRO', active: true }, { id: 'destination-demo', code: 'PV-DEMO', name: 'Punto de venta demo', type: 'PUNTO_VENTA', active: true }],
-  products: [{ id: 'milk-demo', code: 'LECHE', name: 'Leche', active: true }],
+  products: [{ id: 'milk-demo', code: 'LECHE', name: 'Leche', unit_id: 'L', active: true }],
   'center-products': [{ id: 'center-milk-demo', center_id: 'center-demo', product_id: 'milk-demo', enabled: true }],
   presentations: [{ id: '22222222-2222-4222-8222-222222222222', name: 'Bolsa de 1 L', product_id: 'milk-demo', content_base: '1.000', admits_fraction: false, active: true }],
   turns: [{ id: 'diario-demo', code: 'DIARIO', name: 'Diario (demo)', active: true }],
@@ -90,13 +90,17 @@ export async function mockFetch(input: string, init: RequestInit = {}): Promise<
   if (path.startsWith('/animals/') && method === 'GET') {
     const item = animals.find(animal => animal.id === path.split('/')[2])
     if (!item || !['ADMIN', 'PRODUCCION'].includes(session.assignments[0].role) || (session.assignments[0].scope !== 'GLOBAL' && session.assignments[0].location_id !== item.center_id)) return error('PERMISSION_DENIED', 'Vaca fuera de tu ámbito.', 403)
+    if (path.endsWith('/stays')) {
+      const results = item.center_id ? [{ animal_id: item.id, center_id: item.center_id, starts_on: '2020-01-01', ends_on: null }] : []
+      return json({ results, next: null, count: results.length })
+    }
     return json(item)
   }
   if (path.startsWith('/animals/') && method === 'PATCH') {
     const item = animals.find(animal => animal.id === path.split('/')[2])
     if (!item || !['ADMIN', 'PRODUCCION'].includes(session.assignments[0].role) || (session.assignments[0].scope !== 'GLOBAL' && session.assignments[0].location_id !== item.center_id)) return error('PERMISSION_DENIED', 'Sin permiso para editar esta vaca.', 403)
-    if (animals.some(animal => animal.id !== item.id && animal.code.toLowerCase() === String(data.code).toLowerCase())) return error('VALIDATION_ERROR', 'El código ya existe.', 422)
-    item.code = data.code; item.name = data.name || null; item.status = data.status
+    if (typeof data.name === 'string') item.name = data.name || null
+    if (data.status === 'ACTIVO' || data.status === 'INACTIVO') item.status = data.status
     return json(item)
   }
   if (path === '/lots' && method === 'GET') {
@@ -110,7 +114,9 @@ export async function mockFetch(input: string, init: RequestInit = {}): Promise<
   if (path.startsWith('/transfers/') && method === 'GET') {
     const record = demoTransfers.get(path.split('/')[2])
     if (!record) return error('VALIDATION_ERROR', 'Entrega no disponible en la demostración.', 404)
-    if (!['PRODUCCION', 'ADMIN'].includes(session.assignments[0].role)) return error('PERMISSION_DENIED', 'No autorizado en esta demostración.', 403)
+    const role = session.assignments[0].role
+    const assignedDriver = role === 'TRANSPORTE' && record.state !== 'BORRADOR' && record.driver_name === session.name
+    if (!['PRODUCCION', 'ADMIN'].includes(role) && !assignedDriver) return error('PERMISSION_DENIED', 'No autorizado en esta demostración.', 403)
     return json(record)
   }
   if (path === '/transfers' && method === 'GET') {
@@ -127,10 +133,22 @@ export async function mockFetch(input: string, init: RequestInit = {}): Promise<
   }
   if (path === '/metrics/milk' && method === 'GET') {
     if (!['PRODUCCION', 'ADMIN'].includes(session.assignments[0].role)) return error('PERMISSION_DENIED', 'Métricas no autorizadas.', 403)
-    const date = new Date().toISOString().slice(0, 10)
+    const date = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Lima', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date())
     const params = new URL(input, 'http://localhost').searchParams
-    const inside = date >= (params.get('from') ?? '') && date <= (params.get('to') ?? '')
-    return json({ points: inside ? [{ date, animal_id: 'demo-vaca-a', code: 'V-01 DEMO', litres: '0.000' }, { date, animal_id: 'demo-vaca-b', code: 'V-02 DEMO', litres: '8.500' }] : [], days_registered: inside ? 1 : 0, expected_days: 30, total_litres: inside ? '8.500' : '0.000', average_per_registered_day: inside ? '8.500' : '0.000', cutoff_at: new Date().toISOString(), time_zone: 'America/Lima' })
+    const from = params.get('from') ?? '', to = params.get('to') ?? ''
+    const inside = date >= from && date <= to
+    const expectedDays = Math.max(0, (Date.parse(to) - Date.parse(from)) / 86_400_000 + 1) || 0
+    const roster = ['Gloria', 'Canela', 'Lucera', 'Luna', 'Estrella', 'Mora', 'Reina', 'Paloma', 'Alba', 'Rosa', 'Nube', '']
+    const animals = inside ? roster.map((name, index) => {
+      const recorded = index < 11
+      const liters = (index < 10 ? 13 - index * .75 : 0).toFixed(3)
+      return { animal_id: `demo-vaca-${index + 1}`, code: `V-${String(index + 1).padStart(2, '0')} DEMO`, name, liters,
+        recorded_days: Number(recorded), days_present: expectedDays, days_without_record: Math.max(0, expectedDays - Number(recorded)),
+        average_per_recorded_day: recorded ? liters : null }
+    }) : []
+    const total = animals.reduce((sum, cow) => sum + Number(cow.liters), 0).toFixed(3)
+    return json({ animals, days_registered: inside ? 1 : 0, expected_days: expectedDays, total_litres: total,
+      average_per_registered_day: inside ? total : null, cutoff_at: new Date().toISOString(), time_zone: 'America/Lima' })
   }
   for (const [catalog, rows] of Object.entries(catalogs)) {
     if (path === `/${catalog}` && method === 'GET') return json({ results: rows, next: null, count: rows.length })

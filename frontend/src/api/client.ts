@@ -104,7 +104,6 @@ export function adaptResponse(path: string, value: unknown): unknown {
     ...data, cutoff_at: data.cutoff, time_zone: data.timezone, total_litres: data.liters,
     average_per_registered_day: data.average_per_recorded_day, days_registered: data.recorded_days,
     expected_days: data.days?.length,
-    points: data.records?.map((row: Record<string, any>) => ({ ...row, code: data.animals?.find((animal: Record<string, any>) => animal.animal_id === row.animal_id)?.code, litres: row.liters })),
   }
   if (path.startsWith('/metrics/transfers')) return { ...data, cutoff_at: data.cutoff, time_zone: data.timezone,
     days: data.days?.map((day: Record<string, any>) => ({ ...day, picked_litres: day.picked_up_liters, received_litres: day.received_liters,
@@ -120,14 +119,14 @@ export function adaptCorrection(item: Record<string, any>) {
 }
 
 export function adaptMilking(item: Record<string, any>) {
-  return { ...item, shift_name: item.turn_id, total_litres: item.quantity,
-    linked_litres: null, details: item.details?.map((row: Record<string, any>) => ({ ...row, code: row.animal_id, litres: row.liters })) }
+  return { ...item, shift_name: item.turn_name, total_litres: item.quantity,
+    linked_litres: null, details: item.details?.map((row: Record<string, any>) => ({ ...row, code: row.animal_code, name: row.animal_name, litres: row.liters })) }
 }
 
 export function adaptTransfer(item: Record<string, any>) {
   const line = item.current_version?.lines?.[0]
   return { ...item, units_presentation: Number(line?.units ?? 0),
-    origin_name: item.current_version?.origin_id, destination_name: item.current_version?.destination_id,
-    driver_name: item.current_version?.driver_id, receiver_name: item.current_version?.receiver_id,
+    origin_name: item.origin_name ?? item.current_version?.origin_id, destination_name: item.destination_name ?? item.current_version?.destination_id,
+    driver_name: item.driver_name ?? item.current_version?.driver_id, receiver_name: item.receiver_name ?? item.current_version?.receiver_id,
     correction_pending: !!item.pending_correction_id }
 }

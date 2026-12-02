@@ -6,13 +6,22 @@ test('Sistema responde al dispositivo y la elección explícita sobrevive a la s
   await page.goto('/acceso')
   const root = page.locator('html')
   const selector = themeTrigger(page)
+  const brand = page.getByRole('link', { name: 'SITRAP, inicio' })
+  const logo = brand.getByRole('img', { name: 'SITRAP', exact: true })
   await expect(root).toHaveAttribute('data-theme', 'dark')
+  await expect(logo).toHaveAttribute('src', '/brand/sitrap-logo-dark.svg')
+  await expect(logo).toHaveJSProperty('naturalWidth', 975)
+  // A cached copy of appearance.css may still define the old logo background.
+  await root.evaluate(element => element.style.setProperty('--color-logo-ground', '#edf6ef'))
+  await expect(brand).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
   await expect(selector).toHaveAccessibleName('Tema de apariencia: Sistema')
   await expect(root).toHaveCSS('color-scheme', 'dark')
   await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute('content', '#0e1932')
   await page.emulateMedia({ colorScheme: 'light' })
   await expect(root).toHaveAttribute('data-theme', 'light')
+  await expect(logo).toHaveAttribute('src', '/brand/sitrap-logo.svg')
   await chooseTheme(page, 'dark')
+  await expect(logo).toHaveAttribute('src', '/brand/sitrap-logo-dark.svg')
   await page.getByLabel('Usuario', { exact: true }).fill('admin')
   await page.getByLabel('Contraseña', { exact: true }).fill('Demostracion123!')
   await page.getByRole('button', { name: 'Ingresar', exact: true }).click()
@@ -148,12 +157,15 @@ for (const [user, link, heading] of [
     await page.getByRole('button', { name: 'Ingresar', exact: true }).click()
     await page.getByRole('navigation', { name: 'Navegación principal' }).getByRole('link', { name: link, exact: true }).click()
     await expect(page.getByRole('heading', { name: heading, exact: true })).toBeVisible()
-    for (const [mode, width, surface] of [['dark', 1280, 'rgb(24, 39, 74)'], ['light', 390, 'rgb(255, 255, 255)']] as const) {
+    const navigation = page.getByRole('navigation', { name: 'Navegación principal' })
+    for (const [mode, width, surface] of [
+      ['dark', 1280, 'rgb(24, 39, 74)'], ['light', 1280, 'rgb(255, 255, 255)'],
+      ['dark', 320, 'rgb(24, 39, 74)'], ['light', 320, 'rgb(255, 255, 255)'],
+    ] as const) {
       await page.setViewportSize({ width, height: 820 })
       await chooseTheme(page, mode)
       await expect(page.locator('.workspace-account')).toHaveCSS('background-color', surface)
-      if (mode === 'dark') {
-        const navigation = page.getByRole('navigation', { name: 'Navegación principal' })
+      if (mode === 'dark' && width === 1280) {
         const { borderRadius: cardRadius, borderTop: cardBorder } = await page.locator('.workspace-account').evaluate(node => {
           const { borderRadius, borderTop } = getComputedStyle(node)
           return { borderRadius, borderTop }
@@ -164,10 +176,20 @@ for (const [user, link, heading] of [
           await expect(navigation).toHaveCSS(`border-${side}`, cardBorder)
         }
       }
-      await expect(page.locator('.workspace-nav a[aria-current="page"]')).toHaveCSS('background-color',
+      const activeLink = navigation.locator('a[aria-current="page"]')
+      await expect(activeLink).toHaveCount(1)
+      await expect(activeLink).toHaveText(link)
+      await expect(activeLink.locator('.workspace-nav__glyph')).toHaveCSS('background-color',
         mode === 'dark' ? 'rgb(18, 51, 40)' : 'rgb(228, 242, 233)')
+      if (width === 320) {
+        await expect(activeLink).toHaveCSS('background-image', 'none')
+        await expect(activeLink.locator('.workspace-nav__glyph')).toHaveCSS('border-radius', '999px')
+        expect((await activeLink.boundingBox())!.height).toBeGreaterThanOrEqual(44)
+      } else {
+        await expect(activeLink).toHaveCSS('background-image', /linear-gradient/)
+      }
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)
-      await page.screenshot({ path: info.outputPath(`${user}-${mode}.png`), animations: 'disabled' })
+      await page.screenshot({ path: info.outputPath(`${user}-${mode}-${width}.png`), animations: 'disabled' })
     }
   })
 }

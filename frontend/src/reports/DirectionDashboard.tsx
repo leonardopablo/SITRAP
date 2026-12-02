@@ -1,9 +1,11 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { Activity, ArrowUpRight, BarChart3, ClipboardList, Droplets, Layers3, RefreshCw, Truck, Users } from 'lucide-react'
+import { Activity, ArrowDown, ArrowUpRight, BarChart3, CalendarDays, ClipboardList, Droplets, Layers3, RefreshCw, ShieldCheck, Truck, Users } from 'lucide-react'
 import { api } from '../api/client'
 import { useAuth } from '../auth/AuthProvider'
 import { Notice } from '../components/ui'
+import { SelectControl } from '../components/SelectControl'
+import { CuyIcon } from '../components/CuyIcon'
 import { limaToday } from '../cuyes/types'
 import { DirectionChart, directionMonth, directionNumber as num } from './DirectionCharts'
 import { DirectionPens, occupancy, type DirectionPen } from './DirectionPens'
@@ -35,6 +37,8 @@ type Report = { demo: boolean; refreshed_at: string; centers: Center[]; results:
   activity: { id: string; name: string; milkings: number; milk_liters: string; milk_pickups: number; milk_receptions: number; cuy_records: number; cuy_pickups: number }[]
 })[] }
 const time = (value: string | null) => value ? new Date(value).toLocaleString('es-PE', { timeZone: 'America/Lima' }) : 'Pendiente'
+const periodDate = new Intl.DateTimeFormat('es-PE', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })
+const formatDay = (value: string) => periodDate.format(new Date(`${value}T00:00:00Z`))
 const pct = (value: number | null) => value === null ? 'Sin datos suficientes' : `${num(value)} %`
 const label = (value: string) => ({ RECOGIDA_ORIGEN: 'Recogida en origen', LLEGADA_PUNTO: 'Llegada al punto', ENTREGA_CLIENTE: 'Entrega al cliente',
   EN_PUNTO: 'En punto de venta', EN_RUTA: 'En ruta', DIRECTO: 'Recojo directo', PUNTO: 'Traslado a punto de venta',
@@ -51,41 +55,59 @@ export function DirectionDashboard() {
   const [start, setStart] = useState(`${today.slice(0, 4)}-01-01`)
   const [end, setEnd] = useState(today)
   const [center, setCenter] = useState('')
+  const [knownCenters, setKnownCenters] = useState<Center[]>([])
+  const yearStart = `${today.slice(0, 4)}-01-01`
+  const monthStart = `${today.slice(0, 7)}-01`
   const days = (Date.parse(end) - Date.parse(start)) / 86400000
   const valid = !!start && !!end && days >= 0 && days <= 366 && end <= today
   const params = new URLSearchParams({ start, end, ...(center ? { center_id: center } : {}) })
   const query = useQuery({ queryKey: ['direction', account?.id, params.toString()], enabled: !!account && valid,
     queryFn: () => api.request<Report>(`/direction/dashboard?${params}`), refetchInterval: 60_000, retry: false })
-  // Center options remain available during an uncached filter request.
-  const centerOptions = useQuery({
-    queryKey: ['direction', account?.id, new URLSearchParams({ start, end }).toString()],
-    queryFn: () => api.request<Report>(`/direction/dashboard?${new URLSearchParams({ start, end })}`),
-    enabled: false,
-  })
+  const availableCenters = query.data?.centers
+  useEffect(() => { if (availableCenters) setKnownCenters(availableCenters) }, [availableCenters])
+  const centers = availableCenters ?? knownCenters
+  const setPeriod = (from: string) => { setStart(from); setEnd(today) }
+  const visibleCenters = query.data?.results ?? []
   return <section className="direction dir-dashboard">
     <header className="dir-hero"><div><span className="dir-kicker"><Activity size={16} aria-hidden="true" /> SITRAP / VISIÓN EJECUTIVA</span>
-      <h1>Dirección DIPROBSA</h1><p>Producción, inventario y entregas, de un vistazo.</p></div>
-      <span className="dir-hero-badge">Solo lectura</span>
+      <h1>Dirección DIPROBSA</h1><p>Producción de leche, crianza de cuyes y entregas por centro.</p></div>
+      <span className="dir-hero-badge"><ShieldCheck size={16} aria-hidden="true" /> Solo lectura</span>
     </header>
-    <div className="dir-surface dir-filters">
-      <label>Desde<input type="date" max={end || today} value={start} onChange={e => setStart(e.target.value)} /></label>
-      <label>Hasta<input type="date" min={start} max={today} value={end} onChange={e => setEnd(e.target.value)} /></label>
-      <label>Centro<select aria-label="Centro" value={center} onChange={e => setCenter(e.target.value)}>
-        <option value="">Todos los centros</option>{(query.data?.centers ?? centerOptions.data?.centers ?? []).map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
-      </select></label>
-      <button className="button secondary" disabled={!valid || query.isFetching} onClick={() => void query.refetch()}><RefreshCw size={16} aria-hidden="true" /> Actualizar indicadores</button>
-    </div>
+    <section className="dir-surface dir-controls" aria-labelledby="dir-scope">
+      <div className="dir-section-heading">
+        <div><h2 id="dir-scope"><CalendarDays size={19} aria-hidden="true" /> Alcance de la consulta</h2>
+          <p>{valid ? `${formatDay(start)} – ${formatDay(end)}` : 'Selecciona un período válido'}</p></div>
+        <div className="dir-toggle dir-presets" role="group" aria-label="Atajos de período">
+          <button type="button" aria-pressed={start === monthStart && end === today} onClick={() => setPeriod(monthStart)}>Este mes</button>
+          <button type="button" aria-pressed={start === yearStart && end === today} onClick={() => setPeriod(yearStart)}>Este año</button>
+        </div>
+      </div>
+      <div className="dir-filters">
+        <div className="field dir-center-filter"><label htmlFor="dir-center-filter">Centro</label><SelectControl id="dir-center-filter" value={center} onChange={e => setCenter(e.target.value)}>
+          <option value="">Todos los centros</option>{centers.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
+        </SelectControl></div>
+        <label>Desde<input type="date" max={end || today} value={start} onChange={e => setStart(e.target.value)} /></label>
+        <label>Hasta<input type="date" min={start} max={today} value={end} onChange={e => setEnd(e.target.value)} /></label>
+        <button type="button" className="button secondary" disabled={!valid || query.isFetching} onClick={() => void query.refetch()}><RefreshCw size={16} aria-hidden="true" /> Actualizar indicadores</button>
+      </div>
+      {query.data && <p className="dir-updated">Actualizado: {time(query.data.refreshed_at)} · Los pendientes reflejan el momento de la consulta.</p>}
+    </section>
     {!valid && <Notice tone="warning">Selecciona un rango de hasta 367 días, sin fechas futuras.</Notice>}
     {valid && query.isPending && <Notice>Cargando indicadores…</Notice>}
     {query.isError && <Notice tone="error">{query.error.message}</Notice>}
     {query.data?.demo && <Notice tone="warning">Datos ficticios de demostración. No representan actividad real del personal.</Notice>}
-    {query.data && <p className="dir-updated">Actualizado: {time(query.data.refreshed_at)} · Pendientes al momento de consultar</p>}
-    {query.data?.results.map(c => <CenterPanel key={c.id} data={c} end={end} />)}
+    {query.data && !visibleCenters.length && <Notice>No hay centros de producción disponibles.</Notice>}
+    {visibleCenters.length > 1 && <nav className="dir-surface dir-center-index" aria-label="Ir a un centro">
+      <strong>Ir a un centro</strong>
+      {visibleCenters.map(c => <a key={c.id} href={`#dir-center-${c.id}`}>{c.name}<ArrowDown size={15} aria-hidden="true" /></a>)}
+    </nav>}
+    {visibleCenters.map(c => <CenterPanel key={c.id} data={c} end={end} />)}
   </section>
 }
 
 function CenterPanel({ data: c, end }: { data: Report['results'][number]; end: string }) {
   const [view, setView] = useState<View>('Resumen')
+  const tabButtons = useRef<Partial<Record<View, HTMLButtonElement | null>>>({})
   const herd = c.cuyes
   const milk = c.milk
   const pending = (milk?.pending ?? 0) + (herd?.sales.pending ?? 0)
@@ -99,11 +121,13 @@ function CenterPanel({ data: c, end }: { data: Report['results'][number]; end: s
     ...(milk && Number(milk.reception_difference) !== 0 ? [{ title: 'Diferencia de leche en recepción', detail: `Diferencia neta: ${num(milk.reception_difference)} L. Contrasta lo recogido y lo recibido en las entregas del período.`, view: 'Entregas' as const }] : []),
     ...(herd && herd.deaths > 0 ? [{ title: 'Mortalidad registrada', detail: `${num(herd.deaths)} muertes netas. Identifica los meses con más casos y contrasta las causas registradas con el galponero.`, view: 'Galpones' as const }] : []),
   ]
-  return <section className="dir-center">
-    <div className="dir-section-heading"><div><span className="dir-kicker">CENTRO DE PRODUCCIÓN</span><h2>{c.name}</h2></div></div>
+  return <section className="dir-center" aria-labelledby={`dir-center-${c.id}`}>
+    <div className="dir-section-heading"><div><span className="dir-kicker">CENTRO DE PRODUCCIÓN</span><h2 tabIndex={-1} id={`dir-center-${c.id}`}>{c.name}</h2></div>
+      {view === 'Resumen' && focus.length > 0 && <a className="dir-pill dir-attention-link" href={`#dir-attention-${c.id}`}>{focus.length} {focus.length === 1 ? 'punto por revisar' : 'puntos por revisar'}<ArrowDown size={15} aria-hidden="true" /></a>}
+    </div>
     <nav className="dir-tabs" aria-label={`Vistas de ${c.name}`}>{views.map((v, i) => {
-      const Icon = [BarChart3, Layers3, Droplets, Truck, Users][i]
-      return <button type="button" key={v} aria-pressed={view === v} onClick={() => setView(v)}><Icon size={17} aria-hidden="true" />{v}</button>
+      const Icon = [BarChart3, CuyIcon, Droplets, Truck, Users][i]
+      return <button type="button" key={v} ref={button => { tabButtons.current[v] = button }} aria-pressed={view === v} onClick={() => setView(v)}><Icon size={17} aria-hidden="true" />{v}</button>
     })}</nav>
     {view === 'Resumen' && <>
       <div className="dir-kpis">
@@ -112,21 +136,24 @@ function CenterPanel({ data: c, end }: { data: Report['results'][number]; end: s
         <Kpi icon={Activity} color="red" title="Mortalidad de cuyes" value={herd ? pct(herd.mortality_rate) : 'No aplica'} note={herd ? `${num(herd.deaths)} muertes netas en el período` : 'Sin inventario configurado'} />
         <Kpi icon={Truck} color="gold" title="Operaciones pendientes" value={num(pending)} note={`${num(milk?.pending ?? 0)} leche · ${num(herd?.sales.pending ?? 0)} cuyes, al momento de consultar`} />
       </div>
-      <section className="dir-surface dir-attention"><h3><ClipboardList size={20} aria-hidden="true" /> Qué revisar</h3>
+      {(herd || milk) && <section className="dir-trends" aria-labelledby={`dir-trends-${c.id}`}>
+        <div className="dir-section-heading"><div><h3 id={`dir-trends-${c.id}`}>Tendencias del período</h3><p>Primero, producción y población; luego, los movimientos de crianza.</p></div></div>
+        <div className="dir-chart-grid dir-chart-grid--trends">
+          {milk && <MilkTrend data={milk} />}
+          {herd && <PopulationChart data={herd} />}
+          {herd && <CuyEvents data={herd} />}
+        </div>
+      </section>}
+      <section className="dir-surface dir-attention" aria-labelledby={`dir-attention-${c.id}`}><h3 tabIndex={-1} id={`dir-attention-${c.id}`}><ClipboardList size={20} aria-hidden="true" /> Qué revisar</h3>
         {focus.length ? <ul>{focus.map(f => <li key={f.title}><div><strong>{f.title}</strong><p>{f.detail}</p></div>
-          <button type="button" onClick={() => setView(f.view)} aria-label={`Ir a ${f.view}: ${f.title}`}>{f.view}<ArrowUpRight size={16} aria-hidden="true" /></button></li>)}</ul>
-          : <p>Sin alertas de inventario, capacidad ajustada ni operaciones pendientes en los datos consultados.</p>}
+          <button type="button" onClick={() => { setView(f.view); tabButtons.current[f.view]?.focus() }} aria-label={`Ir a ${f.view}: ${f.title}`}>{f.view}<ArrowUpRight size={16} aria-hidden="true" /></button></li>)}</ul>
+          : <p>No se detectaron puntos de revisión en los datos consultados.</p>}
       </section>
-      <div className="dir-chart-grid">
-        {herd && <PopulationChart data={herd} />}
-        {milk && <MilkTrend data={milk} />}
-        {herd && <CuyEvents data={herd} />}
-      </div>
       <details className="dir-surface dir-collapse"><summary><h3>Actividad del personal</h3></summary><Staff data={c.activity} /></details>
     </>}
     {view === 'Galpones' && (herd ? <>
       <DirectionPens pens={herd.pens} end={end} />
-      <div className="dir-chart-grid"><PopulationChart data={herd} /><CuyEvents data={herd} /></div>
+      <div className="dir-chart-grid dir-chart-grid--single"><PopulationChart data={herd} /><CuyEvents data={herd} /></div>
       <details className="dir-surface dir-collapse"><summary>Indicadores y ajustes de inventario</summary>
         <p>Natalidad: {pct(herd.birth_rate)} · Mortalidad: {pct(herd.mortality_rate)} · Natimortalidad: {pct(herd.stillborn_rate)}</p>
         <p>Natalidad y mortalidad por 100 cuyes de población media diaria. Natimortalidad por 100 nacidos totales.</p>
@@ -169,22 +196,22 @@ function PopulationChart({ data }: { data: Cuyes }) {
 }
 
 function CuyEvents({ data }: { data: Cuyes }) {
-  return <DirectionChart title="Nacimientos, muertes y destetes" subtitle="Cantidades mensuales netas, incluyendo correcciones."
+  return <DirectionChart wide title="Nacimientos, muertes y destetes" subtitle="Cantidades mensuales netas, incluyendo correcciones."
     data={Object.entries(data.monthly).map(([month, value]) => ({ name: directionMonth(month), births: value.births, deaths: value.deaths, weaned: value.weaned }))}
     series={[{ key: 'births', name: 'Nacidos vivos', color: 'var(--color-chart-births)' }, { key: 'deaths', name: 'Muertes', color: 'var(--color-chart-mortality)' }, { key: 'weaned', name: 'Destetes', color: 'var(--color-chart-weaning)' }]} />
 }
 
 function MilkSection({ data }: { data: Milk }) {
   const cows = data.cows.filter(c => c.liters !== null).sort((a, b) => Number(b.liters) - Number(a.liters))
-  return <><div className="dir-chart-grid dir-milk-grid">
-    <div className="dir-milk-summary"><MilkTrend data={data} />
+  return <>
+    <MilkTrend data={data} />
+    <div className="dir-chart-grid dir-chart-grid--top">
       <DirectionChart title="Producción por turno" subtitle="Participación de cada turno en los litros confirmados." type="distribution" unit="L"
         data={Object.entries(data.turns).map(([name, value]) => ({ name, value: Number(value) })).sort((a, b) => b.value - a.value)}
         series={[{ key: 'value', name: 'Litros', color: milkColor }]} />
-    </div>
-    <DirectionChart title="Producción por vaca" subtitle={`${cows.length} de ${data.cows.length} vacas con ordeños registrados. Compara en el período seleccionado.`}
-      type="horizontal" unit="L" data={cows.map(c => ({ name: c.code, value: Number(c.liters) }))}
-      series={[{ key: 'value', name: 'Litros', color: milkColor }]} />
+      <DirectionChart title="Producción por vaca" subtitle={`${cows.length} de ${data.cows.length} vacas con ordeños registrados. Compara en el período seleccionado.`}
+        type="horizontal" unit="L" data={cows.map(c => ({ name: c.name ? `${c.name} · ${c.code}` : c.code, value: Number(c.liters) }))}
+        series={[{ key: 'value', name: 'Litros', color: milkColor }]} />
     </div><details className="dir-surface dir-collapse"><summary>Detalle de vacas ({data.cows.length})</summary>
       <ul>{data.cows.map(c => <li key={c.code}>{c.code}{c.name && ` · ${c.name}`}: {c.liters === null ? 'Sin ordeño registrado' : `${num(c.liters)} L (${c.records} registros)`}</li>)}</ul>
     </details></>
@@ -204,9 +231,9 @@ function Deliveries({ milk, cuyes }: { milk: Milk | null; cuyes: Cuyes | null })
   if (!milk && !cuyes) return <p className="dir-empty">No hay información de entregas para este centro.</p>
   return <>
     <div className="dir-chart-grid">
-      {milk && <DirectionChart title="Envíos de leche por estado" subtitle="Estado actual de los envíos con actividad en el período."
+      {milk && <DirectionChart title="Envíos de leche por estado" subtitle="Estado actual de los envíos con actividad en el período." type="horizontal"
         data={milkStatuses} series={[{ key: 'value', name: 'Envíos', color: milkColor }]} />}
-      {cuyes && <DirectionChart title="Entregas, pendientes y vencimientos" subtitle="Ventas de cuyes: entregas y vencimientos del período; pendientes al momento de consultar."
+      {cuyes && <DirectionChart title="Entregas, pendientes y vencimientos" subtitle="Ventas de cuyes: entregas y vencimientos del período; pendientes al momento de consultar." type="horizontal"
         data={[{ name: 'Entregadas', value: cuyes.sales.delivered }, { name: 'Pendientes', value: cuyes.sales.pending }, { name: 'Vencidas', value: cuyes.sales.expired }]}
         series={[{ key: 'value', name: 'Registros', color: cuyesColor }]} />}
     </div>

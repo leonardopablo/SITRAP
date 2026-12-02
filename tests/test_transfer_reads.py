@@ -65,7 +65,13 @@ def test_read_scopes_and_lot_provenance_without_cow_details(user):
     transfer.save()
     for actor in (driver, receiver):
         client = client_for(actor)
-        assert client.get(path).status_code == 200
+        detail = client.get(path)
+        assert detail.status_code == 200
+        names = detail.json()
+        assert names["origin_name"] == lot.production.center.name
+        assert names["destination_name"] == "Punto"
+        assert names["driver_name"] == "Driver"
+        assert names["receiver_name"] == "Receiver"
         response = client.get(f"/api/v1/lots/{lot.id}")
         assert response.status_code == 200 and response.json()["quantity"] == "5.500"
         assert "details" not in response.json()

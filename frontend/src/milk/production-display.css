@@ -1,0 +1,23 @@
+.milk-record { min-width: 0; }
+.milk-record :is(h2, h3, p) { margin: 0; overflow-wrap: anywhere; }
+.milk-record__facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr)); gap: var(--space-2); margin: 0; }
+.milk-record__facts > div { min-width: 0; padding: .65rem .8rem; border-radius: var(--radius-control); background: var(--color-surface-secondary); }
+.milk-record__facts dt { color: var(--color-text-secondary); font-size: var(--text-sm); }
+.milk-record__facts dd { margin: 0; font-weight: 650; overflow-wrap: anywhere; }
+.milk-record__facts .milk-record__total { background: var(--color-brand-soft); color: var(--color-brand-ink); }
+.milk-record__total dd, .milk-record__quantity { font-size: 1.35rem; font-weight: 750; font-variant-numeric: tabular-nums; }
+.milk-record__quantity { color: var(--color-primary); }
+.milk-record__cows { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); gap: .4rem var(--space-3); padding: 0; margin: 0; list-style: none; }
+.milk-record__cows li { display: flex; justify-content: space-between; align-items: baseline; gap: .6rem; min-width: 0; overflow-wrap: anywhere; padding: .45rem .65rem; border-radius: var(--radius-control); background: var(--color-surface-secondary); }
+.milk-record__cows strong { flex: none; font-variant-numeric: tabular-nums; }
+.milk-record__state { background: var(--color-surface-secondary); color: var(--color-text-secondary); }
+.milk-record__state--confirmed { background: var(--color-success-soft); color: var(--color-success); }
+.milk-record__reference summary { cursor: pointer; padding-block: .55rem; color: var(--color-text-secondary); }
+.milk-record__reference code { overflow-wrap: anywhere; }
+.milk-record__actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.milk-record__actions .button { min-width: 0; text-align: center; }
+.milk-record__form { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr)); gap: var(--space-3); }
+.milk-record__review { border-top: 3px solid var(--color-primary); scroll-margin-top: 1rem; }
+@media (max-width: 30rem) {
+  .milk-record__actions .button { width: 100%; }
+}

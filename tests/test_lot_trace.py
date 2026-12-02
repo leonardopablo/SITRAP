@@ -12,6 +12,19 @@ from tests.test_transfer_reads import client_for, transfer_fixture
 pytestmark = pytest.mark.django_db
 
 
+def test_lot_directory_filters_by_milking_date_and_exposes_display_names(user):
+    _, lot, _, _, _ = transfer_fixture(user)
+    milking = lot.production.milking
+    client = client_for(user)
+    response = client.get("/api/v1/lots", {"date": milking.date.isoformat()})
+    assert response.status_code == 200
+    row, = response.json()["results"]
+    assert row["id"] == str(lot.id)
+    assert row["center_name"] == lot.production.center.name
+    assert row["turn_name"] == milking.turn.name
+    assert client.get("/api/v1/lots", {"date": "2000-01-01"}).json()["count"] == 0
+
+
 def test_admin_sees_origin_and_physical_journey_not_other_roles(user):
     transfer, lot, driver, receiver, _ = transfer_fixture(user)
     admin = User.objects.create_user(username="lot-admin", name="Administración")

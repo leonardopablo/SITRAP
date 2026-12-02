@@ -1,5 +1,6 @@
+from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import OpenApiParameter, PolymorphicProxySerializer, extend_schema
-from rest_framework import generics
+from rest_framework import generics, serializers
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
@@ -8,14 +9,41 @@ from apps.sync.commands import dispatch
 from apps.sync.serializers import OperationResultSerializer
 from apps.traceability.commands import TransferCreateCommand, TransferUpdateCommand
 from apps.traceability.lifecycle import TransferSendCommand
+from apps.traceability.lot_trace import display_name
 from apps.traceability.physical import TransferPickupCommand, TransferReceiveCommand
 from apps.traceability.reads import lot_data, scoped_lots, scoped_transfers, timeline, transfer_data
 from apps.traceability.revision import TransferCancelCommand, TransferReviseCommand
-from apps.traceability.serializers import LotSerializer, TimelineSerializer, TransferSerializer
+from apps.traceability.serializers import (
+    LotListSerializer,
+    LotSerializer,
+    TimelineSerializer,
+    TransferDetailSerializer,
+    TransferSerializer,
+)
 
 
 class TransferReceipt(OperationResultSerializer):
     result = TransferSerializer()
+
+
+def named_transfers(actor):
+    return scoped_transfers(actor).select_related(
+        "current_version__origin",
+        "current_version__destination",
+        "current_version__driver",
+        "current_version__receiver",
+    )
+
+
+def named_transfer_data(transfer, actor):
+    version = transfer.current_version
+    return {
+        **transfer_data(transfer, actor),
+        "origin_name": version.origin.name if version else None,
+        "destination_name": version.destination.name if version else None,
+        "driver_name": display_name(version.driver) if version else None,
+        "receiver_name": display_name(version.receiver) if version else None,
+    }
 
 
 def command_responses():
@@ -35,21 +63,38 @@ def command_responses():
     }
 
 
-@extend_schema(parameters=[OpenApiParameter("code", str, description="Filtrar por parte del código de lote.")])
+@extend_schema(parameters=[
+    OpenApiParameter("code", str, description="Filtrar por parte del código de lote."),
+    OpenApiParameter("date", OpenApiTypes.DATE, description="Fecha del ordeño."),
+])
 class LotsView(generics.ListAPIView):
-    serializer_class = LotSerializer
+    serializer_class = LotListSerializer
 
     def get_queryset(self):
-        queryset = scoped_lots(self.request.user)
+        queryset = scoped_lots(self.request.user).select_related(
+            "production__center", "production__milking__turn"
+        )
         code = self.request.query_params.get("code", "").strip()
         if code:
             queryset = queryset.filter(code__icontains=code[:48])
+        date = self.request.query_params.get("date")
+        if date:
+            queryset = queryset.filter(
+                production__milking__date=serializers.DateField().run_validation(date)
+            )
         return queryset.order_by("-created_at", "id")
 
     def list(self, request, *args, **kwargs):
         page = self.paginate_queryset(self.get_queryset())
         return self.get_paginated_response(
-            LotSerializer([lot_data(item) for item in page], many=True).data
+            self.get_serializer([
+                {
+                    **lot_data(item),
+                    "center_name": item.production.center.name,
+                    "turn_name": item.production.milking.turn.name,
+                }
+                for item in page
+            ], many=True).data
         )
 
 
@@ -79,10 +124,10 @@ class TransfersView(generics.ListAPIView):
         body, status = dispatch(request.user, request.data, fixed_type="TRANSFER_CREATE")
         return Response(body, status=status)
 
-    serializer_class = TransferSerializer
+    serializer_class = TransferDetailSerializer
 
     def get_queryset(self):
-        queryset = scoped_transfers(self.request.user)
+        queryset = named_transfers(self.request.user)
         state = self.request.query_params.get("state", "").strip()
         if state:
             queryset = queryset.filter(state=state)
@@ -91,7 +136,9 @@ class TransfersView(generics.ListAPIView):
     def list(self, request, *args, **kwargs):
         page = self.paginate_queryset(self.get_queryset())
         return self.get_paginated_response(
-            TransferSerializer([transfer_data(item, request.user) for item in page], many=True).data
+            self.get_serializer(
+                [named_transfer_data(item, request.user) for item in page], many=True
+            ).data
         )
 
 
@@ -103,13 +150,13 @@ class TransferDetailView(generics.RetrieveAPIView):
         )
         return Response(body, status=status)
 
-    serializer_class = TransferSerializer
+    serializer_class = TransferDetailSerializer
 
     def get_queryset(self):
-        return scoped_transfers(self.request.user)
+        return named_transfers(self.request.user)
 
     def retrieve(self, request, *args, **kwargs):
-        return Response(TransferSerializer(transfer_data(self.get_object(), request.user)).data)
+        return Response(self.get_serializer(named_transfer_data(self.get_object(), request.user)).data)
 
 
 class TimelineView(TransferDetailView):

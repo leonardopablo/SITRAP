@@ -11,7 +11,7 @@ import { Button, Notice } from '../components/ui'
 import type { OperationalTransfer } from '../transfers/TransportToday'
 
 interface Correction { id: string; transfer_id: string; original_quantity: number; proposed_quantity: number; reason: string; state: string; approver_transport: string; approver_reception: string }
-export function ProposeCorrection({ transfer }: { transfer: OperationalTransfer }) {
+export function ProposeCorrection({ transfer }: { transfer: Pick<OperationalTransfer, 'id' | 'units_presentation' | 'lock_version'> }) {
   const { account } = useAuth()
   const { assignment } = useWorkspace()
   const online = useConnection()

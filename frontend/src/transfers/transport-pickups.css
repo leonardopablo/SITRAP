@@ -1,0 +1,25 @@
+.transport-pickups { min-width: 0; }
+.transport-pickups__hero { display: flex; align-items: center; gap: var(--space-4); background: linear-gradient(115deg, var(--color-surface), var(--color-brand-soft)); }
+:root[data-theme='dark'] .transport-pickups__hero { background: linear-gradient(115deg, var(--color-surface), #10352f); }
+.transport-pickups__hero h1 { margin: var(--space-1) 0 var(--space-2); }
+.transport-pickups :is(p, h2, h3) { margin: 0; }
+.transport-pickups__hero p, .transport-pickups__tools p, .transport-pickups__empty p { color: var(--color-text-secondary); }
+.transport-pickups__hero .transport-pickups__eyebrow { color: var(--color-primary); font-size: var(--text-xs); font-weight: 750; text-transform: uppercase; letter-spacing: .08em; }
+.transport-pickups__icon { display: grid; place-items: center; flex: none; width: 3rem; height: 3rem; border-radius: var(--radius-control); color: var(--color-primary); background: var(--color-brand-soft); }
+.transport-pickups__tools, .transport-pickups__section-title, .transport-pickups__trip-title { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); }
+.transport-pickups__tools, .transport-pickups__trip-title { justify-content: space-between; }
+.transport-pickups__tools p, .transport-pickups__empty p { font-size: var(--text-sm); }
+.transport-pickups__empty { display: flex; align-items: center; gap: var(--space-3); }
+.transport-pickups__empty svg { color: var(--color-primary); flex: none; }
+.transport-pickups__status { padding: var(--space-1) var(--space-2); border-radius: var(--radius-pill); font-size: var(--text-sm); color: var(--color-warning); background: var(--color-warning-soft); }
+.transport-pickups__status--underway { color: var(--color-info); background: var(--color-info-soft); }
+.transport-pickups__route { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: var(--space-2); }
+.transport-pickups__route > div { display: grid; gap: var(--space-1); height: 100%; padding: var(--space-2) var(--space-3); background: var(--color-surface-secondary); border-radius: var(--radius-control); overflow-wrap: anywhere; }
+.transport-pickups__route span { font-size: var(--text-sm); color: var(--color-text-secondary); }
+.transport-pickups__route svg { color: var(--color-primary); }
+@media (max-width: 34rem) {
+  .transport-pickups__hero { align-items: flex-start; gap: var(--space-2); }
+  .transport-pickups__tools > .row, .transport-pickups__trip .button { width: 100%; }
+  .transport-pickups__tools .button { width: 100%; }
+  .transport-pickups__route > div { padding-inline: var(--space-2); }
+}

@@ -1,0 +1,31 @@
+.cuyes-module .sales-form-panel { padding: 0; min-width: 0; }
+.cuyes-module .sales-form-panel > summary {
+  display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center;
+  gap: var(--space-3); padding: var(--space-4); border-radius: inherit;
+  list-style: none; background: linear-gradient(115deg, var(--color-brand-soft), transparent);
+}
+:root[data-theme='dark'] .sales-form-panel > summary { background: linear-gradient(115deg, #10352f, var(--color-surface)); }
+.sales-form-panel > summary::-webkit-details-marker { display: none; }
+.sales-form-panel > summary:focus-visible { outline-offset: -3px; }
+.sales-form-panel[open] > summary { border-end-start-radius: 0; border-end-end-radius: 0; }
+.sales-form-panel > summary :is(strong, small) { display: block; }
+.sales-form-panel > summary small { margin-top: var(--space-1); color: var(--color-text-secondary); }
+.sales-form-panel__icon { display: grid; place-items: center; width: 2.5rem; height: 2.5rem; border-radius: var(--radius-control); background: var(--color-surface); color: var(--color-primary); }
+.sales-form-panel__chevron { color: var(--color-primary); transition: transform var(--motion-fast); }
+.sales-form-panel[open] .sales-form-panel__chevron { transform: rotate(180deg); }
+.sales-form { padding: var(--space-4); border-top: 1px solid var(--color-border-subtle); }
+.sales-form__section {
+  min-width: 0; margin: 0; padding: var(--space-3);
+  border: 1px solid var(--color-border-subtle); border-radius: var(--radius-control);
+}
+.sales-form__section legend { padding-inline: var(--space-2); font-weight: 750; color: var(--color-brand-ink); }
+.sales-form__grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr)); gap: var(--space-3); }
+.sales-form__grid select { text-overflow: ellipsis; }
+.sales-form__section p, .sales-form__total p { margin: 0; }
+.sales-form__total { padding: var(--space-3); border-radius: var(--radius-control); background: var(--color-brand-soft); }
+.sales-form__total strong { display: block; color: var(--color-brand-ink); font-size: var(--text-card); font-variant-numeric: tabular-nums; }
+.sales-form__availability ul { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+@media (max-width: 30rem) {
+  .cuyes-module .sales-form-panel > summary { gap: var(--space-2); }
+  .sales-form .row .button { width: 100%; }
+}

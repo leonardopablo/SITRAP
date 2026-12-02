@@ -1,11 +1,14 @@
 import uuid
 from concurrent.futures import ThreadPoolExecutor
+from datetime import timedelta
 from threading import Barrier
 
 import pytest
 from django.db import IntegrityError, connections, transaction
+from django.utils import timezone
 
 from apps.accounts.models import User
+from apps.catalog.models import AnimalStay
 from apps.milk.models import Milking
 from apps.sync.commands import dispatch
 from apps.sync.models import Device
@@ -33,6 +36,27 @@ def confirm_command(command):
     }
 
 
+@pytest.mark.parametrize("demo_mode", [False, True])
+def test_milking_creation_requires_the_peru_registration_date(api, user, settings, demo_mode):
+    settings.SITRAP_DEMO_MODE = demo_mode
+    command = complete_command(user)
+    today = timezone.localdate()
+    past = today - timedelta(days=2)
+    AnimalStay.objects.filter(center_id=command["payload"]["center_id"]).update(starts_on=past)
+    command["occurred_at"] = timezone.now().isoformat()
+    command["payload"]["date"] = past.isoformat()
+    assert api.post("/api/v1/milkings", command, format="json").status_code == 422
+
+    command["event_id"] = str(uuid.uuid4())
+    command["payload"]["date"] = (today + timedelta(days=1)).isoformat()
+    assert api.post("/api/v1/milkings", command, format="json").status_code == 422
+    assert not Milking.objects.exists()
+
+    command["event_id"] = str(uuid.uuid4())
+    command["payload"]["date"] = today.isoformat()
+    assert api.post("/api/v1/milkings", command, format="json").status_code == 200
+
+
 def test_confirm_sum_unique_lot_and_published_immutable(api, user):
     command = complete_command(user)
     assert api.post("/api/v1/milkings", command, format="json").status_code == 200
@@ -42,6 +66,8 @@ def test_confirm_sum_unique_lot_and_published_immutable(api, user):
     assert response.status_code == 200, response.data
     result = response.json()["result"]
     assert result["quantity"] == "5.500" and result["state"] == "CONFIRMADA"
+    assert result["turn_name"] == "Diario" and result["center_name"] == "Centro"
+    assert {row["animal_code"] for row in result["details"]} == {"V0", "V1"}
     assert result["lot_id"] == confirm["payload"]["lot_id"]
     assert api.post(path, confirm, format="json").json() == response.json()
     assert Lot.objects.count() == 1

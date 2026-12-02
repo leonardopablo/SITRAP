@@ -6,6 +6,25 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { AuthProvider } from './auth/AuthProvider'
 import { WorkspaceProvider } from './auth/workspace'
 import { api } from './api/client'
+import { demoAccounts } from './api/mock'
+
+it('permite cambiar de centro desde el selector de espacio de trabajo', async () => {
+  const driver = demoAccounts.find(account => account.username === 'transporte')!
+  const original = driver.assignments
+  driver.assignments = [...original, { ...original[0], id: 'assignment-canchan', location_id: 'canchan', location_name: 'Canchán' }]
+  try {
+    await api.post('/auth/login', { username: 'transporte', password: 'Demostracion123!' })
+    await act(async () => { renderApp('/hoy') })
+    const selector = await screen.findByRole('combobox', { name: 'Espacio de trabajo' })
+    expect(selector.closest('.select-control')).toContainElement(selector)
+    await userEvent.selectOptions(selector, 'assignment-canchan')
+    expect(selector).toHaveValue('assignment-canchan')
+    expect(within(screen.getByRole('region', { name: 'Cuenta y ámbito activos' })).getByText('Canchán')).toBeVisible()
+  } finally {
+    driver.assignments = original
+    await api.post('/auth/logout')
+  }
+})
 
 function renderApp(path = '/') {
   return render(<QueryClientProvider client={new QueryClient()}><MemoryRouter initialEntries={[path]}><AuthProvider><WorkspaceProvider><App /></WorkspaceProvider></AuthProvider></MemoryRouter></QueryClientProvider>)
@@ -20,7 +39,7 @@ it('navega al acceso sin recargar la aplicación', async () => {
 it('bloquea rutas de otro rol y limpia cuenta y ámbito al salir', async () => {
   await api.post('/auth/login', { username: 'transporte', password: 'Demostracion123!' })
   await act(async () => { renderApp('/administracion') })
-  expect(await screen.findByRole('heading', { name: 'Hoy' })).toBeVisible()
+  expect(await screen.findByRole('heading', { name: 'Hola, Cuenta demo transporte' })).toBeVisible()
   expect(screen.queryByRole('link', { name: 'Administrar' })).not.toBeInTheDocument()
   expect(screen.getByText('@transporte')).toBeVisible()
   await userEvent.click(screen.getByRole('button', { name: 'Cerrar sesión' }))
@@ -51,14 +70,15 @@ it('muestra errores de login y obliga a cambiar la contraseña temporal', async 
   expect(await screen.findByRole('heading', { name: 'Cambiar contraseña' })).toBeVisible()
 })
 
-it('permite al administrador encontrar y abrir la creación de cuentas desde su resumen', async () => {
+it('permite abrir la creación de cuentas desde el menú sin repetir el acceso en Administrar', async () => {
   await api.post('/auth/login', { username: 'admin', password: 'Demostracion123!' })
   await act(async () => { renderApp('/administracion') })
-  expect(await screen.findByRole('link', { name: 'Crear cuentas y asignar funciones' })).toBeVisible()
-  await userEvent.click(screen.getByRole('link', { name: 'Crear cuentas y asignar funciones' }))
+  expect(await screen.findByRole('heading', { name: 'Resumen administrativo' })).toBeVisible()
+  expect(screen.queryByRole('link', { name: 'Crear cuentas y asignar funciones' })).not.toBeInTheDocument()
+  const nav = screen.getByRole('navigation', { name: 'Navegación principal' })
+  await userEvent.click(within(nav).getByRole('link', { name: /^Cuentas$/ }))
   expect(await screen.findByRole('heading', { name: 'Crear cuenta' })).toBeVisible()
   expect(screen.getByRole('link', { name: 'Cuentas' })).toBeVisible()
-  const nav = screen.getByRole('navigation', { name: 'Navegación principal' })
   expect(within(nav).getAllByRole('link')).toHaveLength(8)
   expect(within(nav).getByRole('link', { name: 'Cuyes' })).toHaveAttribute('href', '/cuyes')
   expect(within(nav).getByRole('link', { name: 'Cuentas' })).toHaveAttribute('aria-current', 'page')

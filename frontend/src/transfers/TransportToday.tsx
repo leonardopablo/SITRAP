@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { ArrowRight, ClipboardList, FilePenLine, RefreshCw, Truck } from 'lucide-react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useAuth } from '../auth/AuthProvider'
 import { useWorkspace } from '../auth/workspace'
@@ -10,9 +11,10 @@ import { db, enqueue, getDevice, saveCopy } from '../offline/db'
 import { syncAccount } from '../offline/sync'
 import { Button, Notice } from '../components/ui'
 import { useConnection } from '../offline/SyncPanel'
-import { Illustration } from '../components/Illustration'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { AcceptedMark } from '../components/AcceptedMark'
+import { readableTransferName } from './transferLabels'
+import './transport-pickups.css'
 
 export interface OperationalTransfer { id: string; code: string; state: string; lock_version: number; version_id: string; units_presentation: number; origin_name: string; destination_name: string; driver_name: string; receiver_name: string; correction_pending?: boolean }
 export function useOperationalTransfers() {
@@ -52,17 +54,54 @@ export function TransportToday() {
   const transfers = online ? query.data?.results ?? [] : copies.map(copy => copy.document as OperationalTransfer)
   const pending = transfers.filter(item => item.state === 'PENDIENTE_RECOGIDA')
   const underway = transfers.filter(item => item.state === 'EN_CAMINO')
-  return <section className="stack"><h1>Recogidas de hoy</h1>
-    <p>¿Sin solicitud descargada? <Link to="/notas">Guardar una nota provisional</Link>. No confirma recogida ni envía una solicitud.</p>
+  function route(item: OperationalTransfer) {
+    return <div className="transport-pickups__route">
+      <div><span>Origen</span><strong>{readableTransferName(item.origin_name) || 'No disponible'}</strong></div>
+      <ArrowRight size={18} aria-hidden="true" />
+      <div><span>Destino</span><strong>{readableTransferName(item.destination_name) || 'No disponible'}</strong></div>
+    </div>
+  }
+  const hasList = !!query.data || !online
+  return <section className="stack transport-pickups">
+    <div className="card transport-pickups__hero">
+      <span className="transport-pickups__icon"><Truck size={24} aria-hidden="true" /></span>
+      <div><p className="transport-pickups__eyebrow">Transporte · Leche</p><h1>Recogidas de hoy</h1><p>Revisa tus solicitudes y da seguimiento a las entregas en camino.</p></div>
+    </div>
     {apiMode === 'mock' && <Notice tone="warning">Entregas de demostración. Tu confirmación solo queda en este teléfono, sin aviso a recepción.</Notice>}
+    {!online && <Notice tone="warning">Sin conexión. Solo se muestran las solicitudes guardadas en este dispositivo.</Notice>}
+    <div className="card transport-pickups__tools">
+      <div><strong>¿No tienes una solicitud descargada?</strong><p>Una nota provisional no confirma una recogida ni envía una solicitud.</p></div>
+      <div className="row">
+        <Link className="button secondary" to="/notas"><FilePenLine size={17} aria-hidden="true" /> Guardar nota provisional</Link>
+        <Button type="button" variant="secondary" disabled={!online} busy={query.isFetching} onClick={() => void query.refetch()}><RefreshCw size={17} aria-hidden="true" /> Actualizar solicitudes</Button>
+      </div>
+    </div>
     {query.isPending && online && <Notice>Cargando solicitudes…</Notice>}
-    {query.isError && <Notice tone="error">No pudimos actualizar solicitudes. Comprueba la conexión. <Button variant="secondary" onClick={() => void query.refetch()}>Actualizar</Button></Notice>}
-    <Button variant="secondary" disabled={!online} onClick={() => void query.refetch()}>Actualizar solicitudes</Button>
+    {query.isError && <Notice tone="error">No pudimos actualizar las solicitudes. Comprueba la conexión y vuelve a pulsar Actualizar solicitudes.</Notice>}
     {message && <Notice tone={message.startsWith('Recogida confirmada por el servidor') ? 'success' : 'warning'}>{message.startsWith('Recogida confirmada por el servidor') ? <AcceptedMark label={message} /> : message}</Notice>}
-    {(!query.isPending || !online) && !pending.length && <div className="card"><Illustration kind="empty" /><p>No tienes recogidas pendientes descargadas.</p></div>}
-    {pending.map(item => <article className="card stack" key={item.id}><h2>{item.code}</h2><p>{item.origin_name} → {item.destination_name}</p><p className="quantity">{item.units_presentation} bolsas · {item.units_presentation} L</p><p>Versión {item.lock_version}. Confirma solo si estás conforme con la cantidad mostrada; no se vuelve a escribir.</p>
-      <Button busy={busy === item.id} disabled={queued.includes(item.id) || operations.some(op => op.command.type === 'TRANSFER_PICKUP' && op.command.entity_id === item.id && op.status !== 'RECHAZADA')} onClick={() => void pickup(item)}>{busy === item.id ? 'Confirmando…' : queued.includes(item.id) || operations.some(op => op.command.type === 'TRANSFER_PICKUP' && op.command.entity_id === item.id && op.status !== 'RECHAZADA') ? 'Recogida registrada o pendiente' : 'Confirmar recogida'}</Button><Link to={`/entregas/${item.id}`}>Ver entrega actual</Link>
-    </article>)}
-    <h2>En camino</h2>{underway.length ? underway.map(item => <article className="card" key={item.id}><p>{item.code} · {item.units_presentation} L · pendiente de recepción física</p></article>) : <p>No hay entregas en camino.</p>}
+    {hasList && <>
+      <section className="stack" aria-labelledby="pickup-pending">
+        <div className="transport-pickups__section-title"><h2 id="pickup-pending">Por recoger</h2><span className="badge">{pending.length}</span></div>
+        {!pending.length && <div className="card transport-pickups__empty"><ClipboardList size={24} aria-hidden="true" /><div><strong>No hay recogidas pendientes</strong><p>{online ? 'Aquí aparecerán las nuevas solicitudes asignadas.' : 'No tienes solicitudes pendientes descargadas.'}</p></div></div>}
+        {pending.map(item => {
+          const alreadyQueued = queued.includes(item.id) || operations.some(op => op.command.type === 'TRANSFER_PICKUP' && op.command.entity_id === item.id && op.status !== 'RECHAZADA')
+          return <article className="card stack transport-pickups__trip" key={item.id}>
+            <div className="transport-pickups__trip-title"><h3>{item.units_presentation} bolsas · {item.units_presentation} L</h3><span className="transport-pickups__status">Pendiente de recogida</span></div>
+            {route(item)}
+            <p className="help">Confirma solo después de verificar que la cantidad coincide con lo que recibes físicamente.</p>
+            <div className="row"><Button busy={busy === item.id} disabled={alreadyQueued} onClick={() => void pickup(item)}>{busy === item.id ? 'Confirmando…' : alreadyQueued ? 'Recogida registrada o pendiente' : 'Confirmar recogida'}</Button><Link className="button secondary" to={`/entregas/${item.id}`}>Ver entrega actual</Link></div>
+          </article>
+        })}
+      </section>
+      <section className="stack" aria-labelledby="pickup-underway">
+        <div className="transport-pickups__section-title"><h2 id="pickup-underway">En camino</h2><span className="badge">{underway.length}</span></div>
+        {!underway.length && <div className="card transport-pickups__empty"><Truck size={24} aria-hidden="true" /><strong>No hay entregas en camino</strong></div>}
+        {underway.map(item => <article className="card stack transport-pickups__trip" key={item.id}>
+          <div className="transport-pickups__trip-title"><h3>{item.units_presentation} bolsas · {item.units_presentation} L</h3><span className="transport-pickups__status transport-pickups__status--underway">Pendiente de recepción física</span></div>
+          {route(item)}
+          <div><Link className="button secondary" to={`/entregas/${item.id}`}>Ver detalle <ArrowRight size={16} aria-hidden="true" /></Link></div>
+        </article>)}
+      </section>
+    </>}
   </section>
 }

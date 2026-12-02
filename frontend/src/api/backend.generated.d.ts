@@ -2581,6 +2581,30 @@ export interface components {
             /** Format: date */
             installed_on?: string | null;
         };
+        LotList: {
+            /** Format: uuid */
+            id: string;
+            code: string;
+            /** Format: uuid */
+            production_id: string;
+            /** Format: uuid */
+            center_id: string;
+            /** Format: uuid */
+            product_id: string;
+            /** Format: uuid */
+            responsible_id: string;
+            /** Format: date */
+            date: string;
+            /** Format: uuid */
+            turn_id: string;
+            /** Format: decimal */
+            quantity: string;
+            production_state: components["schemas"]["ProductionStateEnum"];
+            /** Format: date-time */
+            created_at: string;
+            center_name: string;
+            turn_name: string;
+        };
         LotOutput: {
             /** Format: uuid */
             id: string;
@@ -2726,12 +2750,14 @@ export interface components {
             product_id: string;
             /** Format: uuid */
             center_id: string;
+            center_name: string;
             /** Format: uuid */
             responsible_id: string;
             /** Format: date */
             date: string;
             /** Format: uuid */
             turn_id: string;
+            turn_name: string;
             state: components["schemas"]["ProductionStateEnum"];
             lock_version: number;
             /** Format: uuid */
@@ -2740,7 +2766,7 @@ export interface components {
             versions: components["schemas"]["ProductionHistory"][];
             /** Format: decimal */
             quantity: string;
-            details: components["schemas"]["CowDetail"][];
+            details: components["schemas"]["MilkingCowOutput"][];
             complete: boolean;
             capabilities: string[];
         };
@@ -2773,6 +2799,14 @@ export interface components {
             version_id: string;
             /** Format: uuid */
             lot_id: string;
+        };
+        MilkingCowOutput: {
+            /** Format: uuid */
+            animal_id: string;
+            /** Format: decimal */
+            liters: string | null;
+            animal_code: string;
+            animal_name: string;
         };
         MilkingCreateCommandRequest: {
             /** Format: uuid */
@@ -3101,7 +3135,7 @@ export interface components {
             previous?: string | null;
             results: components["schemas"]["LocationInput"][];
         };
-        PaginatedLotList: {
+        PaginatedLotListList: {
             /** @example 123 */
             count: number;
             /**
@@ -3114,7 +3148,7 @@ export interface components {
              * @example http://api.example.org/accounts/?offset=200&limit=100
              */
             previous?: string | null;
-            results: components["schemas"]["Lot"][];
+            results: components["schemas"]["LotList"][];
         };
         PaginatedMilkingList: {
             /** @example 123 */
@@ -3221,7 +3255,7 @@ export interface components {
             previous?: string | null;
             results: components["schemas"]["Timeline"][];
         };
-        PaginatedTransferList: {
+        PaginatedTransferDetailList: {
             /** @example 123 */
             count: number;
             /**
@@ -3234,7 +3268,7 @@ export interface components {
              * @example http://api.example.org/accounts/?offset=200&limit=100
              */
             previous?: string | null;
-            results: components["schemas"]["Transfer"][];
+            results: components["schemas"]["TransferDetail"][];
         };
         PaginatedTurnInputList: {
             /** @example 123 */
@@ -4336,6 +4370,26 @@ export interface components {
             received_liters: string;
             picked_up_count: number;
             received_count: number;
+        };
+        TransferDetail: {
+            /** Format: uuid */
+            id: string;
+            code: string;
+            /** Format: uuid */
+            creator_id: string;
+            /** Format: uuid */
+            pending_correction_id: string | null;
+            state: components["schemas"]["TransferStateEnum"];
+            lock_version: number;
+            /** Format: uuid */
+            version_id: string | null;
+            current_version: components["schemas"]["TransferVersion"] | null;
+            versions: components["schemas"]["TransferVersion"][];
+            capabilities: string[];
+            origin_name: string | null;
+            destination_name: string | null;
+            driver_name: string | null;
+            receiver_name: string | null;
         };
         TransferMetricRow: {
             /** Format: uuid */
@@ -7637,6 +7691,8 @@ export interface operations {
             query?: {
                 /** @description Filtrar por parte del código de lote. */
                 code?: string;
+                /** @description Fecha del ordeño. */
+                date?: string;
                 /** @description Número de resultados a devolver por página. */
                 limit?: number;
                 /** @description El índice inicial a partir del cual devolver los resultados. */
@@ -7653,7 +7709,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["PaginatedLotList"];
+                    "application/json": components["schemas"]["PaginatedLotListList"];
                 };
             };
         };
@@ -9333,7 +9389,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["PaginatedTransferList"];
+                    "application/json": components["schemas"]["PaginatedTransferDetailList"];
                 };
             };
         };
@@ -9430,7 +9486,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Transfer"];
+                    "application/json": components["schemas"]["TransferDetail"];
                 };
             };
         };

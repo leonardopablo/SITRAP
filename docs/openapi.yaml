@@ -3040,6 +3040,12 @@ paths:
         schema:
           type: string
         description: Filtrar por parte del código de lote.
+      - in: query
+        name: date
+        schema:
+          type: string
+          format: date
+        description: Fecha del ordeño.
       - name: limit
         required: false
         in: query
@@ -3061,7 +3067,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/PaginatedLotList'
+                $ref: '#/components/schemas/PaginatedLotListList'
           description: ''
   /api/v1/lots/{id}:
     get:
@@ -4768,7 +4774,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/PaginatedTransferList'
+                $ref: '#/components/schemas/PaginatedTransferDetailList'
           description: ''
     post:
       operationId: transfers_create
@@ -4862,7 +4868,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Transfer'
+                $ref: '#/components/schemas/TransferDetail'
           description: ''
     patch:
       operationId: transfers_partial_update
@@ -8144,6 +8150,59 @@ components:
           nullable: true
       required:
       - provenance
+    LotList:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        code:
+          type: string
+        production_id:
+          type: string
+          format: uuid
+        center_id:
+          type: string
+          format: uuid
+        product_id:
+          type: string
+          format: uuid
+        responsible_id:
+          type: string
+          format: uuid
+        date:
+          type: string
+          format: date
+        turn_id:
+          type: string
+          format: uuid
+        quantity:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,11}(?:\.\d{0,3})?$
+        production_state:
+          $ref: '#/components/schemas/ProductionStateEnum'
+        created_at:
+          type: string
+          format: date-time
+        center_name:
+          type: string
+        turn_name:
+          type: string
+      required:
+      - center_id
+      - center_name
+      - code
+      - created_at
+      - date
+      - id
+      - product_id
+      - production_id
+      - production_state
+      - quantity
+      - responsible_id
+      - turn_id
+      - turn_name
     LotOutput:
       type: object
       properties:
@@ -8512,6 +8571,8 @@ components:
         center_id:
           type: string
           format: uuid
+        center_name:
+          type: string
         responsible_id:
           type: string
           format: uuid
@@ -8521,6 +8582,8 @@ components:
         turn_id:
           type: string
           format: uuid
+        turn_name:
+          type: string
         state:
           $ref: '#/components/schemas/ProductionStateEnum'
         lock_version:
@@ -8541,7 +8604,7 @@ components:
         details:
           type: array
           items:
-            $ref: '#/components/schemas/CowDetail'
+            $ref: '#/components/schemas/MilkingCowOutput'
         complete:
           type: boolean
         capabilities:
@@ -8551,6 +8614,7 @@ components:
       required:
       - capabilities
       - center_id
+      - center_name
       - complete
       - date
       - details
@@ -8564,6 +8628,7 @@ components:
       - responsible_id
       - state
       - turn_id
+      - turn_name
       - version_id
       - version_number
       - versions
@@ -8626,6 +8691,26 @@ components:
       required:
       - lot_id
       - version_id
+    MilkingCowOutput:
+      type: object
+      properties:
+        animal_id:
+          type: string
+          format: uuid
+        liters:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,11}(?:\.\d{0,3})?$
+          nullable: true
+        animal_code:
+          type: string
+        animal_name:
+          type: string
+      required:
+      - animal_code
+      - animal_id
+      - animal_name
+      - liters
     MilkingCreateCommandRequest:
       type: object
       properties:
@@ -9349,7 +9434,7 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/LocationInput'
-    PaginatedLotList:
+    PaginatedLotListList:
       type: object
       required:
       - count
@@ -9371,7 +9456,7 @@ components:
         results:
           type: array
           items:
-            $ref: '#/components/schemas/Lot'
+            $ref: '#/components/schemas/LotList'
     PaginatedMilkingList:
       type: object
       required:
@@ -9533,7 +9618,7 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/Timeline'
-    PaginatedTransferList:
+    PaginatedTransferDetailList:
       type: object
       required:
       - count
@@ -9555,7 +9640,7 @@ components:
         results:
           type: array
           items:
-            $ref: '#/components/schemas/Transfer'
+            $ref: '#/components/schemas/TransferDetail'
     PaginatedTurnInputList:
       type: object
       required:
@@ -11910,6 +11995,68 @@ components:
       - picked_up_liters
       - received_count
       - received_liters
+    TransferDetail:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        code:
+          type: string
+        creator_id:
+          type: string
+          format: uuid
+        pending_correction_id:
+          type: string
+          format: uuid
+          nullable: true
+        state:
+          $ref: '#/components/schemas/TransferStateEnum'
+        lock_version:
+          type: integer
+        version_id:
+          type: string
+          format: uuid
+          nullable: true
+        current_version:
+          allOf:
+          - $ref: '#/components/schemas/TransferVersion'
+          nullable: true
+        versions:
+          type: array
+          items:
+            $ref: '#/components/schemas/TransferVersion'
+        capabilities:
+          type: array
+          items:
+            type: string
+        origin_name:
+          type: string
+          nullable: true
+        destination_name:
+          type: string
+          nullable: true
+        driver_name:
+          type: string
+          nullable: true
+        receiver_name:
+          type: string
+          nullable: true
+      required:
+      - capabilities
+      - code
+      - creator_id
+      - current_version
+      - destination_name
+      - driver_name
+      - id
+      - lock_version
+      - origin_name
+      - pending_correction_id
+      - receiver_name
+      - state
+      - version_id
+      - versions
     TransferMetricRow:
       type: object
       properties:

@@ -1,0 +1,51 @@
+.cuy-worker :is(h2, h3)[id] { scroll-margin-top: 5rem; }
+.cuy-worker :is(button, a, input, select, summary):focus-visible { outline-offset: 3px; }
+.cuy-workday { display: grid; align-items: center; gap: var(--space-3); }
+.cuy-workday__scope { display: flex; align-items: center; gap: var(--space-3); }
+.cuy-workday__scope p, .cuy-workday__state p, .cuy-inventory .module-heading p { margin: 0; color: var(--color-text-secondary); font-size: var(--text-sm); }
+.cuy-workday__marker { display: grid; place-items: center; flex: none; width: 2.5rem; height: 2.5rem; border-radius: var(--radius-control); background: var(--color-brand-soft); color: var(--color-primary); }
+.cuy-workday__state .badge { display: inline-flex; align-items: center; gap: .4rem; margin-bottom: .25rem; background: var(--color-warning-soft); color: var(--color-warning); }
+.cuy-workday__state .badge[data-online="true"] { background: var(--color-success-soft); color: var(--color-success); }
+.cuy-workday__links { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.cuy-workday__links a { flex: 1 1 auto; }
+.cuy-inventory__selection { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem; margin: 0; }
+.cuy-inventory__selection a { display: inline-flex; align-items: center; gap: .25rem; min-height: 44px; margin-inline-start: auto; }
+.cuy-grid.cuy-inventory__grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 7rem), 1fr)); gap: var(--space-2); }
+.cuy-inventory__grid .cuy-pen-tile { padding: var(--space-3); }
+.cuy-pen-tile p { font-size: var(--text-sm); }
+.cuy-pen-tile__track { display: block; height: .35rem; border-radius: 1rem; overflow: hidden; background: var(--color-border-subtle); }
+.cuy-pen-tile__track span { display: block; height: 100%; background: var(--color-primary); border-radius: inherit; }
+.cuy-pen-tile__track[data-over="true"] span { background: var(--color-danger); }
+.cuy-worker .cuy-form { border-top: 3px solid var(--color-primary); }
+.cuy-worker .cuy-form .form { max-width: none; }
+.cuy-form h2, .cuy-worker .cuy-history h2 { margin: 0; }
+.cuy-form__context { margin: 0; padding: .65rem .85rem; border-radius: var(--radius-control); background: var(--color-brand-soft); color: var(--color-brand-ink); }
+.cuy-form__fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); align-items: end; gap: var(--space-3); }
+@supports (grid-template-rows: subgrid) {
+  .cuy-form__fields { row-gap: var(--space-2); }
+  .cuy-form__fields > .field { grid-row: span 2; grid-template-rows: subgrid; align-self: stretch; }
+  .cuy-form__fields > .field > label { align-self: start; }
+}
+.cuyes-module .cuy-form .field > label { display: block; font-weight: 650; overflow-wrap: anywhere; }
+.cuyes-module .cuy-form .field :is(input, select) { height: var(--control-height); }
+.cuyes-module .cuy-form .field select { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cuy-form__fields > .field:has(.cuy-form__lot) { grid-column: 1 / -1; }
+@supports (appearance: base-select) and selector(::picker(select)) {
+  .cuy-form .cuy-form__lot option { white-space: normal; overflow-wrap: anywhere; }
+}
+.cuy-form__line { margin: 0; padding: var(--space-3); }
+.cuy-form__line legend { padding-inline: var(--space-1); color: var(--color-brand-ink); font-weight: 650; }
+.cuy-worker select { text-overflow: ellipsis; }
+.cuy-pen-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-2); margin: 0; }
+.cuy-pen-stats > div { min-width: 0; overflow-wrap: anywhere; padding: .45rem; border-radius: var(--radius-control); background: var(--color-brand-soft); }
+.cuy-pen-stats dt { color: var(--color-text-secondary); font-size: var(--text-sm); }
+.cuy-pen-stats dd { margin: 0; font-weight: 750; font-variant-numeric: tabular-nums; }
+.cuy-history > article { border-top: 1px solid var(--color-border-subtle); padding-block: var(--space-3); }
+.cuy-history > article :is(h3, p) { margin-block: 0 var(--space-1); }
+.cuy-worker code { overflow-wrap: anywhere; }
+@container (min-width: 38rem) {
+  .cuy-workday { grid-template-columns: minmax(0, 1fr) auto; }
+  .cuy-workday__links { grid-column: 1 / -1; }
+  .cuy-workday__links a { flex: 0 1 auto; }
+  .cuy-grid.cuy-inventory__grid { grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr)); }
+}

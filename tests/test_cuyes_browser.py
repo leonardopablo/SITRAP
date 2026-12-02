@@ -11,7 +11,7 @@ from tests.test_cuyes import farm  # noqa: F401 -- shared fixture, no production
 @pytest.mark.skipif(os.environ.get("SITRAP_BROWSER_TESTS") != "1", reason="Set SITRAP_BROWSER_TESTS=1 for the real Django/browser test.")
 @pytest.mark.django_db(transaction=True)
 def test_cuyes_real_browser(live_server, farm):  # noqa: F811 -- imported pytest fixture
-    for actor in [farm["worker"], farm["admin"]]:
+    for actor in [farm["worker"], farm["receiver"], farm["admin"]]:
         actor.set_password("Cuyes-local-test-123!")
         actor.save()
     env = {

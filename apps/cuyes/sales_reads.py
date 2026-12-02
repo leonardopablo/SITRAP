@@ -1,6 +1,7 @@
 from collections import defaultdict
 from types import SimpleNamespace
 
+from django.db.models import F
 from django.utils import timezone
 
 from apps.accounts.access import active_assignments, is_admin, require_admin
@@ -115,12 +116,14 @@ def order_data(actor, order, role):
     current_shortage = order.shortage or bool(shortage_keys(order.center_id) & set(demand(order))) or selection_missing(order) if order.state in ["RESERVADO", "PAGADO", "EN_PREPARACION"] else False
     prep = None
     if order.preparation_id:
-        rows = order.preparation.selections.select_related("occupation__pen")
+        rows = order.preparation.selections.select_related("occupation__pen__shed")
+        own_sheds = {r.occupation.pen.shed_id for r in rows if own_pens is None or r.occupation.pen_id in own_pens}
         prep = {
             "id": order.preparation_id, "round": order.confirmation_round,
             "items": [
                 {"line_id": r.line_id, "occupation_id": r.occupation_id,
-                 "pen": r.occupation.pen.code, "shed_id": r.occupation.pen.shed_id,
+                  "pen": r.occupation.pen.code, "shed_id": r.occupation.pen.shed_id,
+                  "shed_name": r.occupation.pen.shed.name,
                  "category": r.category, "quality": r.quality, "quantity": r.quantity}
                 for r in rows if own_pens is None or r.occupation.pen_id in own_pens
             ],
@@ -128,9 +131,12 @@ def order_data(actor, order, role):
                 {"line_id": str(line_id), "category": category, "quality": quality, "quantity": n}
                 for (line_id, category, quality), n in _other_allocations(rows, own_pens).items()
             ],
-            "conformities": list(order.preparation.conformities.filter(round=order.confirmation_round).values(
-                "stage", "shed_id", "actor_id", "registered_at",
-            )),
+            "conformities": [
+                {**entry, "shed_name": entry["shed_name"] if own_pens is None or entry["shed_id"] in own_sheds else None}
+                for entry in order.preparation.conformities.filter(round=order.confirmation_round).values(
+                    "stage", "shed_id", "actor_id", "registered_at", shed_name=F("shed__name"),
+                )
+            ],
         }
     shipment = None
     if hasattr(order, "dispatch"):
@@ -139,8 +145,8 @@ def order_data(actor, order, role):
             "departed_at": order.dispatch.departed_at,
             "details": [
                 {"line_id": d.line_id, "category": d.category, "quality": d.quality,
-                 "quantity": d.quantity, "snapshot": d.snapshot}
-                for d in order.dispatch.details.all()
+                 "quantity": d.quantity, "snapshot": d.snapshot, "shed_name": d.occupation.pen.shed.name}
+                for d in order.dispatch.details.select_related("occupation__pen__shed")
                 if own_pens is None or d.occupation.pen_id in own_pens
             ],
         }
@@ -196,7 +202,10 @@ def order_data(actor, order, role):
             "created_at": reserve.created_at, "released_at": reserve.released_at, "consumed_at": reserve.consumed_at,
             "details": list(reserve.details.values("category", "quality", "quantity")),
         } if reserve else None,
-        "deliveries": list(order.deliveries.order_by("registered_at").values("stage", "physical_responsible", "registered_by_id", "reference", "registered_at")),
+        "deliveries": list(order.deliveries.order_by("registered_at").values(
+            "stage", "physical_responsible", "registered_by_id", "reference", "registered_at",
+            registered_by_name=F("registered_by__name"),
+        )),
         "updated_at": order.updated_at,
     }
     if role in ["ADMIN", "TRANSPORTE"]:

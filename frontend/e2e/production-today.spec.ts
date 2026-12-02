@@ -1,0 +1,32 @@
+import { expect, test } from '@playwright/test'
+import { chooseTheme } from '../e2e-support/theme'
+
+test('Hoy saluda a Producción y ofrece cuatro accesos en claro y oscuro', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 })
+  await page.goto('/acceso')
+  await page.getByLabel('Usuario').fill('produccion')
+  await page.getByLabel('Contraseña').fill('Demostracion123!')
+  await page.getByRole('button', { name: 'Ingresar', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'Hola, Cuenta demo produccion' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Entregas pendientes de enviar' })).toBeVisible()
+  const actions = page.getByRole('region', { name: 'Acciones del día' })
+  await expect(actions.getByRole('link')).toHaveCount(4)
+  await expect(actions.locator('a[href="/produccion"]')).toHaveCount(0)
+  const prepare = actions.getByRole('link', { name: 'Preparar entrega' })
+  const history = actions.getByRole('link', { name: 'Ver historial de correcciones' })
+  await expect(history).toHaveAttribute('href', '/correcciones')
+  await expect(actions.getByRole('link', { name: 'Analizar producción por vaca' })).toHaveAttribute('href', '/analisis')
+  await expect(actions.getByRole('link', { name: 'Descargar PDF de producción' })).toHaveAttribute('href', '/informes/produccion')
+
+  await chooseTheme(page, 'dark')
+  await prepare.hover()
+  await expect(prepare).toHaveCSS('transform', 'matrix(1, 0, 0, 1, 0, -2)')
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await expect(prepare).toHaveCSS('transform', 'none')
+  await page.setViewportSize({ width: 320, height: 760 })
+  await chooseTheme(page, 'light')
+  expect((await history.boundingBox())!.y).toBeGreaterThan((await prepare.boundingBox())!.y)
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320)
+  await prepare.click()
+  await expect(page.getByRole('heading', { name: 'Preparar entrega' })).toBeVisible()
+})

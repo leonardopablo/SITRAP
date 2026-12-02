@@ -1,0 +1,81 @@
+.transport-journal { min-width: 0; }
+.transport-journal__hero {
+  display: flex; align-items: center; gap: var(--space-4);
+  background: linear-gradient(115deg, var(--color-surface), var(--color-brand-soft));
+}
+:root[data-theme='dark'] .transport-journal__hero { background: linear-gradient(115deg, var(--color-surface), #10352f); }
+.transport-journal__icon {
+  display: grid; place-items: center; flex: none; width: 2.75rem; height: 2.75rem;
+  color: var(--color-primary); background: var(--color-brand-soft); border-radius: var(--radius-control);
+}
+.transport-journal__hero p {
+  color: var(--color-primary); font-size: var(--text-xs); font-weight: 750; text-transform: uppercase;
+  letter-spacing: .07em; margin: 0;
+}
+.transport-journal__hero h1 { margin: var(--space-1) 0 var(--space-2); }
+.transport-journal__hero div > span { color: var(--color-text-secondary); }
+.transport-journal__toolbar {
+  display: flex; justify-content: space-between; align-items: center;
+  flex-wrap: wrap; gap: var(--space-3); margin-bottom: var(--space-4);
+}
+.transport-journal__month { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); }
+.transport-journal__month h2 { margin: 0; font-size: var(--text-card); text-align: center; text-transform: capitalize; }
+.transport-journal__month .button { width: var(--target-min); min-height: var(--target-min); padding: 0; flex: none; }
+.transport-journal__metrics { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-2); }
+.transport-journal__metrics > div {
+  display: grid; align-content: space-between; gap: var(--space-1); padding: var(--space-3);
+  border: 1px solid var(--color-border-subtle); border-radius: var(--radius-control);
+  background: var(--color-brand-soft); color: var(--color-brand-ink);
+}
+.transport-journal__metrics > div + div { background: var(--color-info-soft); }
+.transport-journal__metrics svg { color: var(--color-primary); }
+.transport-journal__metrics > div + div svg { color: var(--color-info); }
+.transport-journal__metrics span { font-size: var(--text-sm); }
+.transport-journal__metrics strong { font-size: var(--text-card); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.transport-journal__grid {
+  display: grid; grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: clamp(.125rem, 1vw, .5rem);
+}
+.transport-journal__weekday { color: var(--color-text-secondary); text-align: center; font-size: var(--text-xs); font-weight: 650; }
+.transport-journal__weekday abbr { text-decoration: none; }
+.transport-journal__day {
+  position: relative; display: grid; place-items: center; min-height: var(--target-min); padding: 0;
+  border: 1px solid var(--color-border-subtle); border-radius: .5rem;
+  color: var(--color-text-secondary); background: var(--color-surface); font: inherit; cursor: pointer;
+}
+.transport-journal__day[aria-current='date'] { border-color: var(--color-border-control); font-weight: 750; }
+.transport-journal__day:has(.transport-journal__dot) { color: var(--color-brand-ink); font-weight: 750; }
+.transport-journal__day[aria-pressed='true'] {
+  color: var(--color-brand-ink); background: var(--color-brand-soft); border-color: var(--color-primary); font-weight: 750;
+}
+.transport-journal__day:focus-visible { outline-offset: -3px; }
+@media (hover: hover) and (pointer: fine) {
+  .transport-journal__day[aria-pressed='false']:hover { background: var(--color-surface-secondary); }
+}
+.transport-journal__dot { display: inline-block; width: .3125rem; height: .3125rem; flex: none; background: var(--color-primary); border-radius: 50%; }
+.transport-journal__day .transport-journal__dot { position: absolute; bottom: .25rem; left: 50%; translate: -50% 0; }
+.transport-journal__legend { display: flex; gap: var(--space-2); align-items: center; }
+.transport-journal__cutoff { margin-bottom: 0; }
+.transport-journal__section h2 { margin: 0; }
+.transport-journal__table { width: 100%; table-layout: fixed; border-spacing: 0; font-size: var(--text-sm); }
+.transport-journal__table :is(th, td) { padding: var(--space-2); border-bottom: 1px solid var(--color-border-subtle); vertical-align: middle; overflow-wrap: anywhere; }
+.transport-journal__table th { text-align: start; }
+.transport-journal__table tr > :first-child { width: 42%; }
+.transport-journal__table tr > :not(:first-child) { text-align: end; font-variant-numeric: tabular-nums; }
+.transport-journal__table tr[data-selected] { background: var(--color-brand-soft); }
+.transport-journal__date-link {
+  display: inline-flex; align-items: center; gap: var(--space-1); min-height: var(--target-min);
+  max-width: 100%; padding: 0; border: 0; background: transparent;
+  color: var(--color-primary-hover); font: inherit; text-align: start; cursor: pointer;
+}
+.transport-journal__date-link time { text-decoration: underline; text-underline-offset: .18em; }
+.transport-journal__date-link time span { text-transform: capitalize; }
+.transport-journal__date-link svg { flex: none; }
+.transport-journal__table--trips th > :is(small, .badge) { display: block; width: fit-content; margin-top: var(--space-1); font-size: var(--text-xs); }
+.transport-journal__table--trips th > small { color: var(--color-text-secondary); font-weight: 400; }
+@media (max-width: 34rem) {
+  .transport-journal__hero { align-items: flex-start; gap: var(--space-2); }
+  .transport-journal__toolbar > * { width: 100%; }
+  .transport-journal__table :is(th, td) { padding-inline: var(--space-1); }
+  .transport-journal__date-link svg { display: none; }
+}
