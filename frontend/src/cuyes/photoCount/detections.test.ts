@@ -20,4 +20,11 @@ describe('detecciones del conteo por foto', () => {
   it('rechaza un modelo con una salida incompatible', () => {
     expect(() => decodeDetections(new Float32Array(6), [1, 6, 1], letterbox(640, 640, 640))).toThrow(/formato/)
   })
+
+  it('incluye detecciones dudosas solo si se solicitan', () => {
+    const data = new Float32Array([320, 320, 80, 80, .1])
+    const frame = letterbox(640, 640, 640)
+    expect(decodeDetections(data, [1, 5, 1], frame)).toHaveLength(0)
+    expect(decodeDetections(data, [1, 5, 1], frame, true)).toHaveLength(1)
+  })
 })

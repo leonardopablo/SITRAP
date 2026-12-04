@@ -26,6 +26,7 @@ export default function PhotoCount({ online }: { online: boolean }) {
   const [photo, setPhoto] = useState<string>()
   const [markers, setMarkers] = useState<Marker[]>([])
   const [suggested, setSuggested] = useState<number>()
+  const [includePossible, setIncludePossible] = useState(false)
   const [cached, setCached] = useState(false)
   const [busy, setBusy] = useState<'download' | 'detect'>()
   const [message, setMessage] = useState('')
@@ -99,7 +100,7 @@ export default function PhotoCount({ online }: { online: boolean }) {
           reject(new Error('No se pudo iniciar la IA en este dispositivo. Puedes usar el conteo manual.'))
         }
         try {
-          detector.postMessage({ photo: bitmap }, bitmap ? [bitmap] : [])
+          detector.postMessage({ photo: bitmap, includePossible }, bitmap ? [bitmap] : [])
         } catch (error) {
           reject(error)
         }
@@ -165,13 +166,17 @@ export default function PhotoCount({ online }: { online: boolean }) {
       setSuggested(undefined); setMarkers([]); setMessage(''); setFailed(false)
     }} /></label>
     {photo && <>
+      {cached && <label className="cuy-photo-option">
+        <input type="checkbox" checked={includePossible} disabled={!!busy} onChange={event => setIncludePossible(event.target.checked)} />
+        Incluir detecciones dudosas en el próximo análisis
+      </label>}
       <div className="cuy-photo-actions row">
         <Button type="button" disabled={!cached || !!busy} busy={busy === 'detect'} onClick={() => void run('detect')}>{markers.length ? 'Volver a analizar y reemplazar marcas' : 'Analizar con IA'}</Button>
         <Button type="button" variant="secondary" disabled={!!busy || !markers.length} onClick={() => setMarkers(current => current.slice(0, -1))}>Quitar última marca</Button>
         <Button type="button" variant="secondary" disabled={!!busy} onClick={() => { setPhoto(undefined); setMarkers([]); setSuggested(undefined); setMessage('') }}>Quitar foto</Button>
       </div>
       <p aria-live="polite"><strong>Total revisado: {markers.length}</strong>{suggested !== undefined ? ` · Sugerencia inicial de la IA: ${suggested}` : ' · Conteo manual'}</p>
-      <p className="help">Toca la foto para añadir una marca. Toca una marca numerada para quitarla. Si algún cuy está oculto, comprueba la poza antes de registrar el conteo.</p>
+      <p className="help">Toca la foto para añadir una marca y una marca numerada para quitarla. Las cajas punteadas son dudosas y pueden marcar otros objetos. Si algún cuy está oculto, comprueba la poza.</p>
       <div className="cuy-photo-overlay" onClick={addMark}>
         <img ref={image} src={photo} alt="Foto de la poza para revisar el conteo" onError={() => {
           setPhoto(undefined); setMarkers([]); setSuggested(undefined)
@@ -180,7 +185,7 @@ export default function PhotoCount({ online }: { online: boolean }) {
         {markers.map(({ id, x, y, detection }, index) => {
           const box = detection?.box
           return <div key={id}>
-            {box && <span className="cuy-photo-box" aria-hidden="true" style={{ left: `${box.x * 100}%`, top: `${box.y * 100}%`, width: `${box.width * 100}%`, height: `${box.height * 100}%` }} />}
+            {detection && box && <span className={`cuy-photo-box${detection.score < 0.25 ? ' is-uncertain' : ''}`} aria-hidden="true" style={{ left: `${box.x * 100}%`, top: `${box.y * 100}%`, width: `${box.width * 100}%`, height: `${box.height * 100}%` }} />}
             <button type="button" className="cuy-photo-mark" aria-label={`Quitar marca ${index + 1}`} disabled={!!busy} style={{ left: `${x * 100}%`, top: `${y * 100}%` }} onClick={event => {
               event.stopPropagation()
               setMarkers(current => current.filter(marker => marker.id !== id))

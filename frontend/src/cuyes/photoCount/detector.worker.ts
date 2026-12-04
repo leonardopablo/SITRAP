@@ -21,7 +21,7 @@ async function openSession() {
   return session
 }
 
-self.onmessage = async (event: MessageEvent<{ photo?: ImageBitmap }>) => {
+self.onmessage = async (event: MessageEvent<{ photo?: ImageBitmap; includePossible?: boolean }>) => {
   const photo = event.data.photo
   try {
     if (!context) throw new Error('Este dispositivo no puede preparar la imagen para la IA.')
@@ -48,7 +48,7 @@ self.onmessage = async (event: MessageEvent<{ photo?: ImageBitmap }>) => {
       const output = result[runtime.outputNames[0]]
       try {
         if (!(output.data instanceof Float32Array)) throw new Error('El modelo no devolvió detecciones FP32.')
-        const detections = decodeDetections(output.data, output.dims, frame)
+        const detections = decodeDetections(output.data, output.dims, frame, event.data.includePossible)
         self.postMessage(photo ? { detections } : { ready: true })
       } finally {
         output.dispose()

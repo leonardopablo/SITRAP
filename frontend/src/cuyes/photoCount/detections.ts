@@ -28,16 +28,17 @@ function overlap(a: Box, b: Box) {
   return intersection / (a.width * a.height + b.width * b.height - intersection)
 }
 
-export function decodeDetections(data: Float32Array, dims: readonly number[], frame: ReturnType<typeof letterbox>) {
+export function decodeDetections(data: Float32Array, dims: readonly number[], frame: ReturnType<typeof letterbox>, includePossible = false) {
   if (dims.length !== 3 || dims[0] !== 1 || dims[1] !== 5 || data.length !== 5 * dims[2]) {
     throw new Error('El modelo no tiene el formato de detección esperado.')
   }
   const count = dims[2]
   const candidates: Detection[] = []
   const unit = (n: number) => Math.max(0, Math.min(1, n))
+  const minimumScore = includePossible ? 0.05 : 0.25
   for (let i = 0; i < count; i++) {
     const score = data[4 * count + i]
-    if (!Number.isFinite(score) || score < 0.25 || score > 1) continue
+    if (!Number.isFinite(score) || score < minimumScore || score > 1) continue
     const x = data[i]
     const y = data[count + i]
     const width = data[2 * count + i]

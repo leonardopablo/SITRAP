@@ -6,6 +6,12 @@
 
 .cuy-photo-actions { flex-wrap: wrap; }
 
+.cuy-photo-option {
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+}
+
 .cuy-photo-overlay {
   position: relative;
   width: fit-content;
@@ -27,6 +33,11 @@
   border: 2px solid #aaff68;
   box-shadow: 0 0 0 1px #142c22;
   pointer-events: none;
+}
+
+.cuy-photo-box.is-uncertain {
+  border-color: #ffdd79;
+  border-style: dashed;
 }
 
 .cuy-photo-mark {
