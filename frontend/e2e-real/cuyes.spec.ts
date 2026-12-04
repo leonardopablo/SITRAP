@@ -18,6 +18,18 @@ test('Kotosh usa el mismo formulario y solo muestra galpones autorizados', async
   const inventory = page.getByRole('region', { name: 'Galpones y pozas' })
   await expect(inventory.getByLabel('Galpón').locator('option')).toHaveText(['Kotosh 1'])
   await expect(inventory.getByLabel('Poza').locator('option')).toHaveText([/KOT-G1-P01/])
+  await page.getByRole('button', { name: 'Abrir conteo por foto' }).click()
+  await page.getByLabel('Tomar o elegir foto').setInputFiles({
+    name: 'poza.svg',
+    mimeType: 'image/svg+xml',
+    buffer: Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="200" height="150"><rect width="200" height="150" fill="tan"/></svg>'),
+  })
+  const photo = page.getByRole('img', { name: 'Foto de la poza para revisar el conteo' })
+  await photo.click({ position: { x: 50, y: 55 } })
+  await expect(page.getByText('Total revisado: 1')).toBeVisible()
+  await page.getByRole('button', { name: 'Quitar marca 1' }).click()
+  await expect(page.getByText('Total revisado: 0')).toBeVisible()
+  await page.getByRole('button', { name: 'Cerrar conteo por foto' }).click()
   await overview.getByRole('link', { name: 'Registrar novedad' }).click()
   const form = page.getByRole('heading', { name: 'Registrar novedad', exact: true }).locator('..')
   await expect(form.locator('.cuy-form__context')).toContainText('KOT-G1-P01 · Kotosh')

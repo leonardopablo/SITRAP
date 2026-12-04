@@ -16,3 +16,4 @@ playwright-report/
 test-results/
 .env.local
 *.tsbuildinfo
+/frontend/public/models/cuyes/*.onnx

@@ -1,0 +1,44 @@
+.cuy-photo-count input[type='file'] {
+  display: block;
+  margin-top: .4rem;
+  max-width: 100%;
+}
+
+.cuy-photo-actions { flex-wrap: wrap; }
+
+.cuy-photo-overlay {
+  position: relative;
+  width: fit-content;
+  max-width: 100%;
+  align-self: center;
+  cursor: crosshair;
+}
+
+.cuy-photo-overlay img {
+  display: block;
+  max-width: 100%;
+  max-height: 68vh;
+  object-fit: contain;
+}
+
+.cuy-photo-box, .cuy-photo-mark { position: absolute; }
+
+.cuy-photo-box {
+  border: 2px solid #aaff68;
+  box-shadow: 0 0 0 1px #142c22;
+  pointer-events: none;
+}
+
+.cuy-photo-mark {
+  transform: translate(-50%, -50%);
+  border: 2px solid white;
+  border-radius: 50%;
+  width: 2rem;
+  height: 2rem;
+  padding: 0;
+  background: #123e31;
+  color: #fff;
+  font-weight: 750;
+  cursor: pointer;
+  box-shadow: 0 1px 4px #0008;
+}

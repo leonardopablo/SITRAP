@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { lazy, Suspense, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { Link } from 'react-router-dom'
@@ -18,6 +18,18 @@ import { ConfigPanel } from './ConfigPanel'
 import { OperationForm } from './OperationForm'
 import { categoryNames, GalponeroInventory, GalponeroOverview, qualityName } from './GalponeroInventory'
 import { limaToday, purposes, type Count, type CuyType, type Daily, type Dashboard, type Destination, type Ledger, type Pen, type Shed, type Transfer } from './types'
+
+const PhotoCount = lazy(() => import('./photoCount/PhotoCount'))
+
+function PenPhotoCount({ code, online }: { code: string; online: boolean }) {
+  const [open, setOpen] = useState(false)
+  return <section className="card stack">
+    <h2>Conteo por foto · {code}</h2>
+    <p className="help">Piloto para contar cuyes visibles. El conteo mensual por lote, categoría y calidad sigue en Registrar novedad.</p>
+    <Button type="button" variant="secondary" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? 'Cerrar conteo por foto' : 'Abrir conteo por foto'}</Button>
+    {open && <Suspense fallback={<Notice>Abriendo conteo por foto…</Notice>}><PhotoCount online={online} /></Suspense>}
+  </section>
+}
 
 const dateLabel = new Intl.DateTimeFormat('es-PE', { dateStyle: 'medium', timeZone: 'UTC' })
 const dayLabel = (value: string) => dateLabel.format(new Date(`${value}T00:00:00Z`))
@@ -95,6 +107,7 @@ export function CuyesPage() {
     </div>
     <div className="cuy-grid">{visiblePens.map(p => <button type="button" className="card module-tile" key={p.id} onClick={() => setPenId(p.id)} aria-pressed={pen?.id === p.id}><strong>{p.code}</strong><p>{purposes[p.purpose]}</p><p><strong className="module-count">{p.population}</strong> de {p.capacity} plazas</p>{p.overcapacity && <span className="badge">Sobrecapacidad</span>}</button>)}</div>
     </>}
+    {worker && pen?.active && selectedShed?.active && <PenPhotoCount key={`${account?.id}:${assignment?.id}:${pen.id}`} code={pen.code} online={online} />}
     {worker && selectedShed && operation}
     {pen && <section className="card stack"><div className="module-heading"><h2 id={worker ? 'cuy-pen-detail' : undefined} tabIndex={worker ? -1 : undefined}>{pen.code} · {pen.center}</h2><span className="badge">{purposes[pen.purpose]} · {pen.active ? 'Activa' : 'Inactiva'}</span></div>
       <dl className="cuy-pen-stats">{Object.entries(categoryNames).map(([key, name]) => <div key={key}><dt>{name}</dt><dd>{pen.totals[key] ?? 0}</dd></div>)}</dl>
